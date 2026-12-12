@@ -18,6 +18,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -38,6 +39,9 @@ var retocLicense string
 
 var apiToken = newToken()
 
+// uiLogBudget caps how many window errors one run writes to the log.
+var uiLogBudget = func() *atomic.Int64 { var n atomic.Int64; n.Store(200); return &n }()
+
 // ---- jobs ----
 
 var job = struct {
@@ -50,9 +54,11 @@ var job = struct {
 }{}
 
 func jlog(f string, a ...any) {
+	line := fmt.Sprintf(f, a...)
 	job.Lock()
-	job.lines = append(job.lines, fmt.Sprintf(f, a...))
+	job.lines = append(job.lines, line)
 	job.Unlock()
+	logf("    %s", line)
 }
 
 func startJob(title string, fn func() error) error {
@@ -65,8 +71,16 @@ func startJob(title string, fn func() error) error {
 	job.running, job.title, job.lines, job.ok = true, title, nil, false
 	job.seq++
 	job.Unlock()
+	logf("▶ %s", title)
 	go func() {
-		err := fn()
+		start := time.Now()
+		err := runJob(title, fn)
+		took := time.Since(start).Round(100 * time.Millisecond)
+		if err != nil {
+			logf("✗ Failed after %s: %s: %v", took, title, err)
+		} else {
+			logf("✓ Done in %s: %s", took, title)
+		}
 		job.Lock()
 		if err != nil {
 			job.lines = append(job.lines, "✗ "+err.Error())
@@ -75,6 +89,46 @@ func startJob(title string, fn func() error) error {
 		job.Unlock()
 	}()
 	return nil
+}
+
+// runJob runs a task's work; a bug that panics fails the task (logged with its stack)
+// instead of closing the app.
+func runJob(title string, fn func() error) (err error) {
+	defer func() {
+		if e := recover(); e != nil {
+			logPanic(title, e)
+			err = fmt.Errorf("something went wrong inside the app (%v). Details are in the log: Settings > Logs", e)
+		}
+	}()
+	return fn()
+}
+
+// errRecorder notes an error reply (status 400 and up) so it can go in the log.
+type errRecorder struct {
+	http.ResponseWriter
+	status int
+	body   []byte
+}
+
+func (e *errRecorder) WriteHeader(code int) {
+	e.status = code
+	e.ResponseWriter.WriteHeader(code)
+}
+
+func (e *errRecorder) Write(b []byte) (int, error) {
+	if e.status >= 400 && len(e.body) < 2000 {
+		e.body = append(e.body, b...)
+	}
+	return e.ResponseWriter.Write(b)
+}
+
+func (e *errRecorder) Unwrap() http.ResponseWriter { return e.ResponseWriter }
+
+// Flush passes through for replies that stream.
+func (e *errRecorder) Flush() {
+	if f, ok := e.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
 }
 
 func retoc() Retoc {
@@ -540,7 +594,11 @@ func repairSwapPaks() {
 		for _, root := range []string{modsDir(s.Paks), disabledDir(s.Paks)} {
 			p := filepath.Join(root, sw.ModStem+".pak")
 			if CheckCompanionPak(p, s.AES).State == "old" {
-				_ = WriteCompanionPak(p, s.AES)
+				if err := WriteCompanionPak(p, s.AES); err != nil {
+					logf("✗ Could not update the .pak of %s: %v", sw.ModStem, err)
+				} else {
+					logf("Updated the .pak of %s to the kind the game loads", sw.ModStem)
+				}
 			}
 		}
 	}
@@ -694,12 +752,22 @@ func routes() *http.ServeMux {
 				return
 			}
 			// a bug in a handler shows as an error message, not a dropped connection
+			rec := &errRecorder{ResponseWriter: w}
 			defer func() {
 				if e := recover(); e != nil {
+					logPanic(r.URL.Path, e)
 					fail(w, fmt.Errorf("internal error in %s: %v", r.URL.Path, e))
 				}
 			}()
-			h(w, r)
+			h(rec, r)
+			if rec.status >= 400 && rec.status != 404 { // 404: a portrait or texture not there yet
+				msg := strings.TrimSpace(string(rec.body))
+				var j struct{ Error string }
+				if json.Unmarshal(rec.body, &j) == nil && j.Error != "" {
+					msg = j.Error
+				}
+				logf("✗ %s: %s", r.URL.Path, msg)
+			}
 		}
 	}
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
@@ -1116,6 +1184,7 @@ func routes() *http.ServeMux {
 				return
 			}
 		}
+		logf("Swap %s turned %s", firstNonEmpty(stem, in.ID), onOff(in.On))
 		writeJSON(w, statusPayload())
 	})))
 	mux.HandleFunc("/api/swaps/delete", auth(guard("/api/swaps/delete", func(w http.ResponseWriter, r *http.Request) {
@@ -1129,10 +1198,12 @@ func routes() *http.ServeMux {
 			fail(w, err)
 			return
 		}
+		gone := in.ID
 		withState(func(s *State) {
 			for i := range s.Swaps {
 				if s.Swaps[i].ID == in.ID {
 					if s.Swaps[i].ModStem != "" {
+						gone = s.Swaps[i].ModStem
 						_ = removeSwapFiles(paks, s.Swaps[i].ModStem)
 					}
 					s.Swaps = append(s.Swaps[:i], s.Swaps[i+1:]...)
@@ -1140,6 +1211,7 @@ func routes() *http.ServeMux {
 				}
 			}
 		})
+		logf("Swap %s deleted", gone)
 		writeJSON(w, statusPayload())
 	})))
 	mux.HandleFunc("/api/mods", auth(func(w http.ResponseWriter, r *http.Request) {
@@ -1173,6 +1245,7 @@ func routes() *http.ServeMux {
 			fail(w, err)
 			return
 		}
+		logf("Mod %s turned %s", in.Key, onOff(in.On))
 		writeJSON(w, map[string]bool{"ok": true})
 	})))
 	mux.HandleFunc("/api/mods/delete", auth(guard("/api/mods/delete", func(w http.ResponseWriter, r *http.Request) {
@@ -1189,6 +1262,7 @@ func routes() *http.ServeMux {
 			fail(w, err)
 			return
 		}
+		logf("Mod %s deleted", in.Key)
 		withState(func(s *State) {
 			delete(s.ModMeta, in.Key)
 			for i := range s.Swaps {
@@ -1485,7 +1559,7 @@ func routes() *http.ServeMux {
 	}))
 	mux.HandleFunc("/api/open", auth(func(w http.ResponseWriter, r *http.Request) {
 		s := snapshot()
-		p := map[string]string{"mods": modsDir(s.Paks), "disabled": disabledDir(s.Paks), "data": dataDir, "built": filepath.Join(dataDir, "built"), "shots": shotsDir()}[r.URL.Query().Get("what")]
+		p := map[string]string{"mods": modsDir(s.Paks), "disabled": disabledDir(s.Paks), "data": dataDir, "built": filepath.Join(dataDir, "built"), "shots": shotsDir(), "logs": logsDir()}[r.URL.Query().Get("what")]
 		if p != "" {
 			_ = os.MkdirAll(p, 0o755)
 			openPath(p)
@@ -1499,6 +1573,7 @@ func routes() *http.ServeMux {
 			return
 		}
 		key := strings.TrimSpace(in.Key)
+		setLogSecrets(key, snapshot().NexusKey)
 		user := ""
 		if key != "" {
 			var err error
@@ -1513,10 +1588,27 @@ func routes() *http.ServeMux {
 				s.NexusChecked = 0 // check with it now
 			}
 		})
+		setLogSecrets(key)
 		if key != "" {
 			go func() { _, _ = checkNexus(false) }()
 		}
 		writeJSON(w, map[string]string{"user": user})
+	}))
+	// the newest log, for Settings > Logs > Copy log
+	mux.HandleFunc("/api/logs", auth(func(w http.ResponseWriter, r *http.Request) {
+		text, path := recentLog(2 << 20)
+		writeJSON(w, map[string]string{"text": text, "path": path})
+	}))
+	// errors in the window's own script
+	mux.HandleFunc("/api/log", auth(func(w http.ResponseWriter, r *http.Request) {
+		var in struct{ Msg string }
+		if err := readBody(r, &in); err == nil && in.Msg != "" && uiLogBudget.Add(-1) >= 0 {
+			if len(in.Msg) > 2000 {
+				in.Msg = in.Msg[:2000] + "…"
+			}
+			logf("✗ window: %s", in.Msg)
+		}
+		writeJSON(w, map[string]bool{"ok": true})
 	}))
 	mux.HandleFunc("/api/preview", auth(func(w http.ResponseWriter, r *http.Request) {
 		s := snapshot()
@@ -1709,6 +1801,7 @@ func main() {
 	if link != "" && handOff(link) {
 		return
 	}
+	initLog() // from here a crash anywhere also lands in the log
 	loadListCache()
 	loadSkinNames()
 	resetPortraitCacheIfOld()

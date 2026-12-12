@@ -35,7 +35,7 @@ const (
 
 // appVersionTag is the app's version. Release builds set it from the release's tag
 // (-ldflags "-X main.appVersionTag=61").
-var appVersionTag = "60"
+var appVersionTag = "61"
 
 var nexusAPI = "https://api.nexusmods.com/v1"
 
@@ -460,6 +460,11 @@ func checkNexus(force bool) (string, error) {
 	nexusRun.Lock()
 	nexusRun.last = msg
 	nexusRun.Unlock()
+	if firstErr != nil {
+		logf("Nexus check: %s; ✗ %v", msg, firstErr)
+	} else {
+		logf("Nexus check: %s", msg)
+	}
 	return msg, firstErr
 }
 

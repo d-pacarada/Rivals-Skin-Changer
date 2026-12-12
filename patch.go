@@ -129,6 +129,7 @@ func checkPatch(paks string) {
 	}
 	sort.Strings(changed)
 	sort.Strings(paksChanged)
+	logf("Game update noticed: %d container(s) and %d .pak archive(s) changed (Steam build %s)", len(changed), len(paksChanged), steamBuildID(paks))
 	from := containersFP(s.SeenPaks)
 	go func() {
 		defer patchBusy.Unlock()

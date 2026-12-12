@@ -57,11 +57,30 @@ func gameUpdate(paks string) string {
 // steamUpdateState is the StateFlags of the Steam manifest of the game paks is in (0: not
 // installed by Steam, or no manifest found).
 func steamUpdateState(paks string) int {
+	if s := acfState.FindSubmatch(steamManifest(paks)); s != nil {
+		n, _ := strconv.Atoi(string(s[1]))
+		return n
+	}
+	return 0
+}
+
+var acfBuildID = regexp.MustCompile(`"buildid"\s+"(\d+)"`)
+
+// steamBuildID is the game's Steam build number ("" when not installed by Steam).
+func steamBuildID(paks string) string {
+	if m := acfBuildID.FindSubmatch(steamManifest(paks)); m != nil {
+		return string(m[1])
+	}
+	return ""
+}
+
+// steamManifest is the Steam manifest (appmanifest_*.acf) of the game paks is in.
+func steamManifest(paks string) []byte {
 	dir, common := filepath.Clean(paks), ""
 	for i := 0; i < 10; i++ {
 		parent := filepath.Dir(dir)
 		if parent == dir {
-			return 0
+			return nil
 		}
 		if strings.EqualFold(filepath.Base(parent), "common") && strings.EqualFold(filepath.Base(filepath.Dir(parent)), "steamapps") {
 			common = filepath.Base(dir)
@@ -71,7 +90,7 @@ func steamUpdateState(paks string) int {
 		dir = parent
 	}
 	if common == "" {
-		return 0
+		return nil
 	}
 	acfs, _ := filepath.Glob(filepath.Join(dir, "appmanifest_*.acf"))
 	for _, f := range acfs {
@@ -79,16 +98,11 @@ func steamUpdateState(paks string) int {
 		if err != nil {
 			continue
 		}
-		m := acfInstallDir.FindSubmatch(b)
-		if m == nil || !strings.EqualFold(string(m[1]), common) {
-			continue
-		}
-		if s := acfState.FindSubmatch(b); s != nil {
-			n, _ := strconv.Atoi(string(s[1]))
-			return n
+		if m := acfInstallDir.FindSubmatch(b); m != nil && strings.EqualFold(string(m[1]), common) {
+			return b
 		}
 	}
-	return 0
+	return nil
 }
 
 // gameUpdating is gameUpdate for the game folder in use, checked at most every 2 s.

@@ -304,6 +304,9 @@ code{font-family:Consolas,monospace;font-size:12px;color:#d4d4d4;overflow-wrap:a
     <div class="row"><button class="btn" id="scanGame">Scan game for new skins</button><button class="btn" id="retryPortraits">Retry missing portraits</button>
       <input class="inp" id="diagId" placeholder="Skin ID" style="width:120px" aria-label="Skin ID for portrait check"><button class="btn" id="diag">Test portrait</button></div>
     <pre id="diagOut" class="sub" style="white-space:pre-wrap;margin:10px 0 0"></pre></div>
+  <div class="card"><h2>Logs</h2>
+    <p class="mute" style="margin:0 0 10px">The app writes what it does to a log, one file a day, kept for 14 days: tasks, errors and crashes. If something goes wrong, copy the log and send it with your report. Your Nexus key and Windows user name are left out.</p>
+    <div class="row"><button class="btn" id="openLogs">Open logs folder</button><button class="btn" id="copyLog">Copy log</button></div></div>
   <div class="card"><h2>About</h2>
     <p class="mute" style="margin:0 0 8px">Rivals Skin Changer changes how skins look on your PC only. Other players don't see it, and nothing is unlocked on your account. Modding game files breaks NetEase's terms of service, so there is some risk to your account.</p>
     <p class="sub" style="margin:0">Includes retoc (MIT, Truman Kilen and Archengius), go-webview2 (MIT, John Chadwick), go-winloader (ISC). The mod .pak layout follows repak-rivals (MIT or Apache-2.0, natimerry). Skin names from the Marvel Rivals Wiki. Not affiliated with Marvel or NetEase.</p>
@@ -404,6 +407,18 @@ async function api(path, body) {
   if (!r.ok) { const e = new Error(j.error || ('Request failed (' + r.status + ')')); e.busy = /^Another task is still running/.test(e.message); throw e; }
   if (j.held === true) { const e = new Error(j.message || 'Waits until you close the game'); e.held = true; throw e; }
   return norm(j);
+}
+// errors in this page's own script go in the app's log
+function logUI(msg) {
+  try { fetch('/api/log', { method: 'POST', headers: { 'X-Token': TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ msg: String(msg).slice(0, 2000) }) }).catch(() => {}); } catch (e) {}
+}
+window.addEventListener('error', e => logUI((e.message || 'error') + (e.lineno ? ' (line ' + e.lineno + ':' + e.colno + ')' : '') + (e.error && e.error.stack ? '\n' + e.error.stack : '')));
+window.addEventListener('unhandledrejection', e => { const r = e.reason; logUI('unhandled: ' + (r && r.stack ? r.stack : r)); });
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return; } catch (e) {}
+  const ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;opacity:0';
+  document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove();
+  if (!ok) throw new Error('Windows didn\'t let the app copy. Use Open logs folder instead');
 }
 // what waits for the game to close, by the mod or swap it is about
 const heldFor = key => (S.held || []).some(h => h.key && h.key === key);
@@ -1647,6 +1662,12 @@ $('scanGame').onclick = run(async () => { toast('Scanning game files…'); await
 $('retryPortraits').onclick = run(async () => { await api('/api/portrait/retry', {}); toast('Missing portraits will be tried again'); renderRows(); });
 $('diag').onclick = run(async () => { const id = $('diagId').value.trim(); if (!/^\d{7}$/.test(id)) throw new Error('Type a 7-digit skin ID'); $('diagOut').textContent = 'Testing the best picture files for ' + id + '…'; const r = await api('/api/portrait/test?id=' + id); $('diagOut').textContent = r.lines.join('\n'); renderRows(); });
 $('openData').onclick = () => api('/api/open?what=data');
+$('openLogs').onclick = () => api('/api/open?what=logs');
+$('copyLog').onclick = run(async () => {
+  const r = await api('/api/logs');
+  if (!r.text) { toast('Nothing in today\'s log yet'); return; }
+  await copyText(r.text); toast('Log copied. Paste it where you report the problem');
+});
 
 // ---- modals ----
 function modal(html) { $('modal').innerHTML = html; $('modalBg').classList.add('on'); $('modal').querySelector('input,textarea,button')?.focus(); }

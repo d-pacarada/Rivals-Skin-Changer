@@ -3,6 +3,7 @@
 package main
 
 import (
+	"fmt"
 	"os/exec"
 	"strings"
 	"syscall"
@@ -22,6 +23,12 @@ func picturesDir() string {
 		return p
 	}
 	return ""
+}
+
+// osVersion names the Windows version for the log ("Windows 10.0.26100").
+func osVersion() string {
+	v := windows.RtlGetVersion()
+	return fmt.Sprintf("Windows %d.%d.%d", v.MajorVersion, v.MinorVersion, v.BuildNumber)
 }
 
 func openPath(p string) {
