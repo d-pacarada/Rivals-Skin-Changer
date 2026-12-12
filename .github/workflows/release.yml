@@ -1,0 +1,41 @@
+# Builds the exe for each published GitHub release and attaches it with its checksum.
+name: Release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Test
+        run: |
+          go mod tidy
+          go vet .
+          GOOS=windows go vet .
+          go test .
+
+      - name: Build
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath \
+            -ldflags "-H windowsgui -s -w -X main.appVersionTag=${TAG#v}" \
+            -o Rivals-Skin-Changer.exe .
+          sha256sum Rivals-Skin-Changer.exe > Rivals-Skin-Changer.exe.sha256
+
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" Rivals-Skin-Changer.exe Rivals-Skin-Changer.exe.sha256 --clobber

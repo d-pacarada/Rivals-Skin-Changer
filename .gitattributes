@@ -1,0 +1,6 @@
+# Text files are stored with LF line endings; build.bat stays CRLF for cmd.exe.
+* text=auto
+*.bat text eol=crlf
+
+*.exe binary
+*.syso binary

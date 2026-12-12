@@ -1,0 +1,2129 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rivals Skin Changer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Russo+One&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#000;--s1:#0a0a0a;--s2:#121212;--s3:#1a1a1a;--line:#262626;--line2:#333;--ink:#f5f5f5;--mute:#a3a3a3;--dim:#737373;--acc:#22c55e;--accbg:#052e16;--warn:#facc15;--warnbg:#422006;--bad:#fda4af;--badbg:#4c0519;--info:#7dd3fc;--infobg:#082f49}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Chakra Petch","Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+h1,h2,h3,.brand{font-family:"Russo One","Segoe UI",sans-serif;font-weight:400;margin:0}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.btn{height:36px;padding:0 14px;border-radius:8px;border:1px solid var(--line2);background:var(--s2);font-weight:600;white-space:nowrap}
+.btn:hover{border-color:#525252}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:#000}
+.btn.primary:hover{filter:brightness(1.1)}
+.btn.danger{border-color:#7f1d1d;color:#fecaca}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.sm{height:30px;padding:0 10px;font-size:13px}
+.inp,select.inp{height:38px;border:1px solid var(--line2);border-radius:8px;background:var(--s2);padding:0 10px;outline:none}
+.inp:focus{border-color:var(--acc)}
+.badge{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:99px;white-space:nowrap}
+.b-ok{background:var(--accbg);color:#4ade80}.b-warn{background:var(--warnbg);color:var(--warn)}.b-bad{background:var(--badbg);color:var(--bad)}.b-info{background:var(--infobg);color:var(--info)}.b-off{background:#1f1f1f;color:#cbd5e1}
+.mute{color:var(--mute)}.dim{color:var(--dim)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* header */
+/* the header is the window's title bar: drag it by any empty space */
+header{height:52px;flex:none;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:16px;padding-left:16px;border-bottom:1px solid var(--line);user-select:none;-webkit-user-select:none}
+.brand{font-size:16px;display:flex;align-items:center;gap:10px;white-space:nowrap;min-width:0}
+.logo{width:34px;height:19px;flex:none}
+nav.tabs{position:relative;display:flex;gap:2px;padding:3px;background:var(--s2);border:1px solid var(--line);border-radius:10px}
+nav.tabs button{position:relative;z-index:1;height:30px;padding:0 14px;border:0;border-radius:7px;background:none;color:var(--mute);transition:color .2s}
+nav.tabs button:hover{color:var(--ink)}
+nav.tabs button[aria-selected=true]{color:#4ade80;font-weight:600}
+/* the green pill slides to the tab you pick */
+.tab-ind{position:absolute;top:3px;left:0;height:30px;width:0;border-radius:7px;background:var(--accbg);box-shadow:inset 0 0 0 1px #14532d;transition:transform .28s cubic-bezier(.2,.8,.2,1),width .28s cubic-bezier(.2,.8,.2,1)}
+.tab-ind.still{transition:none}
+/* scrollbars: black track, green thumb */
+::-webkit-scrollbar{width:10px;height:10px;background:#000}
+::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:#000}
+::-webkit-scrollbar-thumb{background:var(--acc);border:2px solid #000;border-radius:99px;min-height:40px}
+::-webkit-scrollbar-thumb:hover{background:#4ade80}
+::-webkit-scrollbar-thumb:active{background:#16a34a}
+::-webkit-scrollbar-button{display:none;width:0;height:0}
+@media (prefers-reduced-motion: reduce){.tab-ind,nav.tabs button{transition:none}}
+.tb-right{display:flex;align-items:center;justify-content:flex-end;gap:14px;align-self:stretch;min-width:0}
+.chips{display:flex;gap:14px;align-items:center;min-width:0;overflow:hidden}
+.chips .badge{display:flex;align-items:center;gap:6px;padding:0;background:none;border:0;font-size:12px;font-weight:600;cursor:pointer;flex:none}
+.chips.compact .badge:not(.keep) .lbl{display:none}
+.chips span.badge{cursor:default}
+.chips .badge::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}
+.chips button.badge:hover{text-decoration:underline}
+.winbtns{display:flex;align-self:stretch;flex:none}
+.wb{width:46px;height:100%;border:0;border-radius:0;background:none;color:var(--ink);display:flex;align-items:center;justify-content:center}
+.wb:hover{background:#1f1f1f}.wb.close:hover{background:#c42b1c;color:#fff}
+.wb .restore,.maxed .wb .maximize{display:none}.maxed .wb .restore{display:inline}
+.rz{position:fixed;top:0;z-index:50}.maxed .rz{display:none}
+#rzTop{left:8px;right:8px;height:4px;cursor:ns-resize}
+#rzTL{left:0;width:8px;height:8px;cursor:nwse-resize}#rzTR{right:0;width:8px;height:8px;cursor:nesw-resize}
+main{flex:1;min-height:0;display:flex}
+.crashbar{display:flex;align-items:center;gap:14px;padding:10px 24px;background:#251214;border-bottom:1px solid #4d2025;font-size:13px;line-height:1.45}
+.crashbar[hidden]{display:none}
+.crashbar.info{background:#121a24;border-bottom-color:#22344a}
+.crashbar .msg{flex:1;min-width:0}
+.crashbar .why{color:#c9a3a6;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crashbar .acts-r{flex:none}
+.view{flex:1;min-height:0;display:none}
+.view.on{display:flex}
+</style>
+</head><body>
+<header id="titlebar">
+  <span class="brand"><svg class="logo" viewBox="2 8 46 25" aria-hidden="true"><defs><clipPath id="logoL"><path d="M0 0 H26 L22 48 H0 Z"/></clipPath><clipPath id="logoR"><path d="M26 0 H48 V48 H22 Z"/></clipPath></defs><g clip-path="url(#logoL)"><path fill-rule="evenodd" fill="#f5f5f5" d="M24 18 L30 15 L45 11 L43 24 L36.5 31.5 L29.5 31.5 L24 27 L18.5 31.5 L11.5 31.5 L5 24 L3 11 L18 15 Z M28 21.5 L38.5 18.5 L37 24.5 L31 26 Z M20 21.5 L9.5 18.5 L11 24.5 L17 26 Z"/></g><g transform="translate(1.6 -2)"><g clip-path="url(#logoR)"><path fill-rule="evenodd" fill="var(--acc)" d="M24 18 L30 15 L45 11 L43 24 L36.5 31.5 L29.5 31.5 L24 27 L18.5 31.5 L11.5 31.5 L5 24 L3 11 L18 15 Z M28 21.5 L38.5 18.5 L37 24.5 L31 26 Z M20 21.5 L9.5 18.5 L11 24.5 L17 26 Z"/></g></g></svg>Rivals Skin Changer</span>
+  <nav class="tabs" role="tablist"><span class="tab-ind still" id="tabInd" aria-hidden="true"></span>
+    <button role="tab" data-v="skins" aria-selected="true">Skins</button>
+    <button role="tab" data-v="swaps">Swaps</button>
+    <button role="tab" data-v="emotes">Emotes</button>
+    <button role="tab" data-v="mods">Mods</button>
+    <button role="tab" data-v="profiles">Profiles</button>
+    <button role="tab" data-v="settings">Settings</button>
+  </nav>
+  <div class="tb-right">
+    <div class="chips" id="chips"></div>
+    <div class="winbtns" id="winbtns" hidden>
+      <button class="wb" data-win="min" aria-label="Minimize" title="Minimize"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M0 5.5 H10" stroke="currentColor"/></svg></button>
+      <button class="wb" data-win="max" aria-label="Maximize" title="Maximize"><svg class="maximize" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><rect x="0.5" y="0.5" width="9" height="9" rx="1.5" fill="none" stroke="currentColor"/></svg><svg class="restore" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 2.5 V1.5 Q2.5 0.5 3.5 0.5 H8.5 Q9.5 0.5 9.5 1.5 V6.5 Q9.5 7.5 8.5 7.5 H7.5" fill="none" stroke="currentColor"/><rect x="0.5" y="2.5" width="7" height="7" rx="1" fill="none" stroke="currentColor"/></svg></button>
+      <button class="wb close" data-win="close" aria-label="Close" title="Close"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M0.5 0.5 L9.5 9.5 M9.5 0.5 L0.5 9.5" stroke="currentColor"/></svg></button>
+    </div>
+  </div>
+</header>
+<div class="rz" id="rzTop" hidden></div><div class="rz" id="rzTL" hidden></div><div class="rz" id="rzTR" hidden></div>
+
+<style>
+/* skins view */
+.skins-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.filters{display:flex;align-items:center;gap:10px;padding:12px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.search{display:flex;align-items:center;gap:8px;height:38px;width:280px;padding:0 12px;border:1px solid var(--line2);border-radius:8px;background:var(--s2);color:var(--mute)}
+.search input{border:0;background:transparent;outline:none;width:100%;color:var(--ink)}
+.pills{display:flex;gap:6px;margin-left:auto}
+.pill{height:32px;padding:0 12px;border-radius:99px;border:1px solid var(--line2);background:var(--s2);color:#d4d4d4;font-size:13px}
+.pill[aria-pressed=true]{border-color:var(--acc);background:var(--accbg);color:#fff;font-weight:600}
+.thead,.trow{display:grid;grid-template-columns:56px minmax(0,1.6fr) 96px 130px minmax(0,1fr) 84px;gap:14px;align-items:center;padding:0 18px}
+.thead{height:34px;font-size:12px;letter-spacing:1px;color:var(--mute);border-bottom:1px solid var(--line);flex:none}
+.tbody{flex:1;overflow-y:auto}
+.trow{height:64px;border-bottom:1px solid var(--s3);cursor:pointer}
+.trow:hover{background:#0c0c0c}
+.trow .clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.35}
+.trow.sel{background:#0f1f14;box-shadow:inset 3px 0 0 var(--acc)}
+.thumb{width:44px;height:54px;border-radius:6px;background:var(--s3);overflow:hidden;display:flex;align-items:flex-end;justify-content:center}
+.thumb img,.big img{width:100%;height:100%;object-fit:cover;object-position:top}
+.ph{width:78%;height:auto;opacity:.9}
+.detail{width:330px;flex:none;border-left:1px solid var(--line);background:var(--s1);padding:18px;display:flex;flex-direction:column;gap:12px;overflow-y:auto}
+.big{height:230px;flex:none;border-radius:10px;background:var(--s2);border:1px solid var(--line);display:flex;align-items:flex-end;justify-content:center;overflow:hidden;position:relative}
+.big .ph{width:46%}
+.lbl{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mute)}
+.parts{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.parts label{display:flex;align-items:center;justify-content:center;gap:6px;height:36px;border:1px solid var(--line2);border-radius:8px;font-size:13px;font-weight:600;cursor:pointer}
+.parts input{flex:none;width:16px;height:16px;accent-color:var(--acc)}
+.empty{padding:40px 18px;color:var(--mute);text-align:center}
+.trow.chroma{height:54px;background:#050505}
+.trow.chroma .thumb{width:36px;height:44px;margin-left:8px}
+.trow.chroma .nm{padding-left:18px;position:relative}
+.trow.chroma .nm::before{content:"";position:absolute;left:2px;top:-10px;width:10px;height:20px;border-left:1px solid var(--line2);border-bottom:1px solid var(--line2);border-bottom-left-radius:6px}
+.ctog{margin-top:3px;height:24px;padding:0 9px;border-radius:99px;border:1px solid var(--line2);background:var(--s2);color:#d4d4d4;font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:5px}
+.ctog[aria-expanded=true]{border-color:var(--acc);color:#fff}
+.ctog svg{transition:transform .15s}.ctog[aria-expanded=true] svg{transform:rotate(90deg)}
+</style>
+<div class="crashbar" id="crashBar" role="alert" hidden></div>
+<div class="crashbar info" id="patchBar" role="status" hidden></div>
+<main>
+<section class="view on" id="v-skins">
+  <div class="skins-main">
+    <div class="filters">
+      <label class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="q" type="search" placeholder="Search skin, hero or ID (all heroes)" aria-label="Search skins"></label>
+      <select class="inp" id="hero" aria-label="Hero"></select>
+      <div class="pills" id="pills"></div>
+    </div>
+    <div class="thead"><span></span><span>SKIN</span><span>ID</span><span>STATUS</span><span>MODS ON IT</span><span></span></div>
+    <div class="tbody" id="rows"></div>
+  </div>
+  <aside class="detail" id="detail"></aside>
+</section>
+
+<style>
+.page{flex:1;overflow-y:auto;padding:20px 24px}
+.page-h{display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+.page-h h1{font-size:24px}
+.page-h.sec{margin-top:32px}
+.page-h h2{font-size:20px}
+.page-h .acts{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.list{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.lrow{display:grid;gap:14px;align-items:center;padding:12px 16px;border-top:1px solid var(--line)}
+.lrow:first-child{border-top:0}
+.sw-row{grid-template-columns:minmax(0,1.5fr) 150px 130px minmax(0,1.2fr) auto}
+.mod-row{grid-template-columns:52px minmax(0,1.4fr) minmax(0,1fr) 230px 76px auto}
+.mod-filters{display:flex;align-items:center;gap:10px;margin:14px 0 10px;flex-wrap:wrap}
+.mod-filters .inp{height:38px;width:auto;min-width:150px}
+.badge.b-tag{background:#1c1c1c;color:#d4d4d4;box-shadow:inset 0 0 0 1px #2e2e2e;font-weight:600}
+.acts-r{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+.sub{font-size:12px;color:var(--mute);overflow-wrap:anywhere}
+.switch{position:relative;width:44px;height:26px;border-radius:99px;border:1px solid var(--line2);background:#1f1f1f;padding:0}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#737373;transition:left .15s}
+.switch[aria-checked=true]{background:var(--accbg);border-color:var(--acc)}
+.switch[aria-checked=true]::after{left:21px;background:var(--acc)}
+.drop{border:1.5px dashed var(--line2);border-radius:10px;padding:16px;display:flex;align-items:center;gap:14px;margin-bottom:14px;color:var(--mute)}
+.pulse{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--acc);margin-right:8px;vertical-align:1px;animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.pulse{animation:none}}
+.drop.over{border-color:var(--acc);background:#07140c;color:#fff}
+.card{border:1px solid var(--line);border-radius:10px;padding:16px;background:var(--s1);margin-bottom:14px}
+.sugg{border-color:#1d4a2b;background:#04120a;padding:12px 16px}
+.sugg[hidden]{display:none}
+.sugg-row{display:flex;align-items:center;gap:14px}
+.sugg-row+.sugg-row{margin-top:10px;padding-top:10px;border-top:1px solid #12301c}
+.sugg-row .t{flex:1;min-width:0;font-size:14px}
+.lnk{background:none;border:0;padding:0;color:var(--acc);font:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.card h2{font-size:17px;margin-bottom:10px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.mod-row>.row{min-width:0}.badge.link{cursor:pointer}#nexusKeyPage{color:var(--acc)}.mod-row>.row .badge{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.grow{flex:1}
+code{font-family:Consolas,monospace;font-size:12px;color:#d4d4d4;overflow-wrap:anywhere}
+</style>
+<section class="view" id="v-swaps"><div class="page">
+  <div class="page-h"><h1>Your swaps</h1><span class="mute" id="swapCount"></span><div class="acts"><button class="btn" id="rebuildAll">Rebuild all</button></div></div>
+  <p class="mute" style="margin:0 0 14px">Each swap is its own mod. Equip the skin on the right in game to see the one on the left.</p>
+  <div class="list" id="swapList"></div>
+</div></section>
+
+<style>
+/* a dropdown with a search box at the top of its list (the Play emote) */
+.pick{position:relative}
+.pick-btn{width:100%;display:flex;align-items:center;gap:8px;text-align:left;color:var(--ink);font:inherit;cursor:pointer}
+.pick-btn>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pick-btn svg{flex:none;color:var(--mute)}
+.pick-btn[aria-expanded=true]{border-color:var(--acc)}
+.pick-pop{position:absolute;z-index:30;left:0;right:0;top:calc(100% + 4px);display:flex;flex-direction:column;background:var(--s1);border:1px solid var(--line2);border-radius:8px;box-shadow:0 14px 36px rgba(0,0,0,.7);overflow:hidden}
+.pick-pop[hidden]{display:none}
+.pick-find{display:flex;align-items:center;gap:8px;height:38px;padding:0 10px;border-bottom:1px solid var(--line);color:var(--mute)}
+.pick-find input{flex:1;min-width:0;height:100%;border:0;background:none;outline:none;color:var(--ink);font:inherit}
+.pick-list{max-height:min(380px,55vh);overflow-y:auto;padding:4px}
+.pick-grp{padding:8px 8px 3px;font-size:12px;font-weight:700;color:var(--ink)}
+.pick-opt{padding:5px 8px 5px 18px;border-radius:6px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#d4d4d4}
+.pick-opt.on{background:var(--s3);color:#fff}
+.pick-opt[aria-selected=true]{background:#2b2b2b;color:#fff;font-weight:600}
+.pick-none{padding:10px 8px;color:var(--mute)}
+.fitrow{display:flex;align-items:center;gap:8px;margin-top:12px;flex-wrap:wrap}
+.fitrow[hidden]{display:none}
+.emote-pick{display:grid;grid-template-columns:minmax(150px,200px) minmax(0,1fr) minmax(0,1fr) auto;gap:12px;align-items:end}
+@media (max-width:900px){.emote-pick{grid-template-columns:1fr 1fr}}
+</style>
+<section class="view" id="v-emotes"><div class="page">
+  <div class="page-h"><h1>Emote swaps</h1><span class="mute" id="emoteCount"></span></div>
+  <p class="mute" style="margin:0 0 14px">Play one emote when you use another. Emote mods you have installed on the emote it plays come with it.</p>
+  <div class="card">
+    <div class="emote-pick">
+      <label class="lbl">Hero<select class="inp" id="eHero"></select></label>
+      <div class="lbl"><span id="ePlayL">Play</span>
+        <div class="pick" id="ePick">
+          <button type="button" class="inp pick-btn" id="ePickBtn" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="ePlayL ePickVal"><span id="ePickVal"></span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+          <div class="pick-pop" id="ePickPop" hidden>
+            <label class="pick-find"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="eFind" type="search" placeholder="Search emotes or heroes" autocomplete="off" spellcheck="false" aria-label="Search the emotes to play" aria-controls="ePickList"></label>
+            <div class="pick-list" id="ePickList" role="listbox" aria-labelledby="ePlayL"></div>
+          </div>
+        </div>
+        <select id="eSrc" hidden tabindex="-1" aria-hidden="true"></select>
+      </div>
+      <label class="lbl">When I use<select class="inp" id="eDst"></select></label>
+      <button class="btn primary" id="eBuild" style="height:38px">Build emote swap</button>
+    </div>
+    <div class="fitrow" id="eFit" hidden role="group" aria-label="Body in another hero's emote"><span class="sub">Body</span><button type="button" class="pill" data-fit="" aria-pressed="true"></button><button type="button" class="pill" data-fit="anim" aria-pressed="false"></button></div>
+    <p class="sub" id="eNote" style="margin:10px 0 0">Loading emotes…</p>
+  </div>
+  <div class="list" id="emoteList"></div>
+  <div class="page-h sec"><h2>MVP swaps</h2><span class="mute" id="mvpCount"></span></div>
+  <p class="mute" style="margin:0 0 14px">Play one MVP when another is equipped. It shows when you're MVP and in the hero's Customize screen.</p>
+  <div class="card sugg" id="vSuggest" hidden aria-label="MVPs for your skin swaps"></div>
+  <div class="card">
+    <div class="emote-pick">
+      <label class="lbl">Hero<select class="inp" id="vHero"></select></label>
+      <div class="lbl"><span id="vPlayL">Play</span>
+        <div class="pick" id="vPick">
+          <button type="button" class="inp pick-btn" id="vPickBtn" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="vPlayL vPickVal"><span id="vPickVal"></span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+          <div class="pick-pop" id="vPickPop" hidden>
+            <label class="pick-find"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="vFind" type="search" placeholder="Search MVPs or heroes" autocomplete="off" spellcheck="false" aria-label="Search the MVPs to play" aria-controls="vPickList"></label>
+            <div class="pick-list" id="vPickList" role="listbox" aria-labelledby="vPlayL"></div>
+          </div>
+        </div>
+        <select id="vSrc" hidden tabindex="-1" aria-hidden="true"></select>
+      </div>
+      <label class="lbl">When I have equipped<select class="inp" id="vDst"></select></label>
+      <button class="btn primary" id="vBuild" style="height:38px">Build MVP swap</button>
+    </div>
+    <div class="fitrow" id="vFit" hidden role="group" aria-label="Body in another hero's MVP"><span class="sub">Body</span><button type="button" class="pill" data-fit="anim" aria-pressed="true"></button><button type="button" class="pill" data-fit="" aria-pressed="false"></button></div>
+    <p class="sub" id="vNote" style="margin:10px 0 0">Loading MVPs…</p>
+  </div>
+  <div class="list" id="mvpList"></div>
+</div></section>
+
+<section class="view" id="v-mods"><div class="page">
+  <div class="page-h"><h1>Mod manager</h1><span class="mute" id="modCount"></span>
+    <div class="acts"><button class="btn primary" id="fixAll" hidden>Fix all</button><button class="btn" id="checkMods" title="Check every mod against this game version, and update those whose files the game moved">Check against game</button><button class="btn" id="openMods">Open mods folder</button><button class="btn danger" id="removeAll">Remove all mods</button></div></div>
+  <div class="drop" id="drop">
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>
+    <div class="grow">Drop a downloaded mod here (.zip, .rar, .7z or its .pak/.utoc/.ucas files)</div>
+    <label class="btn primary" style="display:inline-flex;align-items:center">Install mod<input type="file" id="pick" multiple accept=".zip,.rar,.7z,.pak,.utoc,.ucas,.sig" hidden></label>
+  </div>
+  <div class="mod-filters" role="search" aria-label="Filter mods">
+    <label class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="mQ" type="search" placeholder="Search mods, skins or files" aria-label="Search mods" autocomplete="off" spellcheck="false"></label>
+    <select class="inp" id="mHero" aria-label="Hero"></select>
+    <select class="inp" id="mKind" aria-label="Kind of mod"></select>
+    <select class="inp" id="mState" aria-label="On, off or problems">
+      <option value="">On and off</option><option value="on">On</option><option value="off">Off</option><option value="bad">Problems</option><option value="patch">Needs a new version</option><option value="nexus">Update on Nexus</option></select>
+    <button class="btn sm" id="mClear" hidden>Clear filters</button>
+  </div>
+  <div class="list" id="modList"></div>
+  <p class="sub" style="margin-top:10px">Turned-off mods are kept in <code id="disDir"></code>, outside the game's mods folder.</p>
+</div></section>
+
+<section class="view" id="v-profiles"><div class="page">
+  <div class="page-h"><h1>Profiles</h1></div>
+  <div class="card"><h2>Save the mods that are on now</h2>
+    <div class="row"><input class="inp grow" id="profName" placeholder="Profile name, e.g. Ranked clean or Full drip" aria-label="Profile name" style="max-width:420px"><button class="btn primary" id="profSave">Save profile</button></div></div>
+  <div class="list" id="profList"></div>
+</div></section>
+
+<section class="view" id="v-settings"><div class="page">
+  <div class="page-h"><h1>Settings</h1></div>
+  <div class="card"><h2>Game folder</h2>
+    <label class="lbl">Paks folder (…\MarvelRivals\MarvelGame\Marvel\Content\Paks)
+      <div class="row"><input class="inp grow" id="paks" spellcheck="false"><button class="btn" id="find">Find game</button></div></label>
+    <label class="lbl" style="margin-top:10px">AES key (only needed if a game update changes it)
+      <input class="inp" id="aes" spellcheck="false"></label>
+    <div class="row" style="margin-top:12px"><button class="btn primary" id="saveCfg">Save</button><span class="mute" id="cfgMsg"></span></div>
+  </div>
+  <div class="card"><h2>Mod loading (signature bypass)</h2><div id="bypassInfo" class="mute"></div></div>
+  <div class="card"><h2>Nexus Mods updates</h2>
+    <p class="mute" style="margin:0 0 10px">With your personal API key, the app checks your downloaded mods' Nexus pages for new versions once a day. Get the key from your Nexus account: <a href="#" id="nexusKeyPage">API keys page</a>. It's kept only on this PC.</p>
+    <div class="row"><input class="inp grow" id="nexusKey" type="password" spellcheck="false" autocomplete="off" placeholder="Paste your personal API key" aria-label="Nexus Mods personal API key"><button class="btn primary" id="nexusSave">Save key</button></div>
+    <div class="row" style="margin-top:10px"><span class="mute grow" id="nexusInfo"></span><button class="btn" id="nexusCheck">Check now</button><button class="btn" id="nexusForget">Remove key</button></div>
+    <div class="row" style="margin-top:12px;border-top:1px solid var(--line);padding-top:12px"><label class="row grow" style="gap:10px;cursor:pointer"><input type="checkbox" id="nexusNxm" style="width:18px;height:18px;accent-color:var(--acc)"><span>Handle Nexus "Mod Manager Download" buttons<br><span class="sub" id="nexusNxmInfo"></span></span></label></div></div>
+  <div class="card"><h2>Skin portraits</h2>
+    <p class="mute" style="margin:0 0 10px">Portraits are read from your own game files the first time you see a skin, then kept on this PC.</p>
+    <div class="row"><button class="btn" id="scanGame">Scan game for new skins</button><button class="btn" id="retryPortraits">Retry missing portraits</button>
+      <input class="inp" id="diagId" placeholder="Skin ID" style="width:120px" aria-label="Skin ID for portrait check"><button class="btn" id="diag">Test portrait</button></div>
+    <pre id="diagOut" class="sub" style="white-space:pre-wrap;margin:10px 0 0"></pre></div>
+  <div class="card"><h2>About</h2>
+    <p class="mute" style="margin:0 0 8px">Rivals Skin Changer changes how skins look on your PC only. Other players don't see it, and nothing is unlocked on your account. Modding game files breaks NetEase's terms of service, so there is some risk to your account.</p>
+    <p class="sub" style="margin:0">Includes retoc (MIT, Truman Kilen and Archengius), go-webview2 (MIT, John Chadwick), go-winloader (ISC). The mod .pak layout follows repak-rivals (MIT or Apache-2.0, natimerry). Skin names from the Marvel Rivals Wiki. Not affiliated with Marvel or NetEase.</p>
+    <div class="row" style="margin-top:10px"><button class="btn sm" id="openData">Open app data folder</button></div></div>
+</div></section>
+</main>
+
+<style>
+.drawer{position:fixed;left:0;right:0;bottom:0;background:#050505;border-top:1px solid var(--line2);transform:translateY(100%);transition:transform .2s;z-index:20;display:flex;flex-direction:column;max-height:46vh}
+.drawer.on,.drawer.mini{transform:none}
+.drawer.mini pre{display:none}
+.drawer.mini .drawer-h{cursor:pointer;border-bottom:0}
+.drawer-h .last{display:none;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute);font:12px/1.4 Consolas,monospace}
+.drawer.mini .drawer-h .last{display:block}
+body.jobmini main{padding-bottom:50px}
+body.jobmini .toast{bottom:70px}
+.drawer-h{display:flex;align-items:center;gap:10px;padding:10px 18px;border-bottom:1px solid var(--line)}
+.drawer pre{margin:0;padding:12px 18px;overflow:auto;font:13px/1.5 Consolas,monospace;white-space:pre-wrap;min-height:120px}
+.spin{width:14px;height:14px;border-radius:50%;border:2px solid #333;border-top-color:var(--acc);animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;z-index:30;padding:20px}
+.modal-bg.on{display:flex}
+.big{position:relative}.view3d{position:absolute;right:10px;bottom:10px}
+.modal.viewer{width:min(1100px,100%);height:min(860px,94vh)}
+.vstage{position:relative;flex:1;min-height:0;border-radius:10px;overflow:hidden;background:radial-gradient(circle at 50% 35%,#1f2a24,#060807)}
+.vstage canvas{width:100%;height:100%;display:block;cursor:grab}.vstage canvas:active{cursor:grabbing}
+.vmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:30px;color:var(--mute);pointer-events:none}
+.vtools{position:absolute;left:12px;bottom:12px;display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
+.vtools .btn{background:rgba(10,12,11,.72);backdrop-filter:blur(4px)}.vtools .btn[aria-pressed="true"]{border-color:var(--acc);color:var(--acc)}
+.vanim{display:flex;gap:6px}.vanim select{max-width:190px;background:rgba(10,12,11,.72)}
+.vsave{position:relative}.vshotmenu{position:absolute;left:0;bottom:calc(100% + 6px);display:flex;flex-direction:column;gap:4px;min-width:190px}
+.vshotmenu[hidden]{display:none}.vshotmenu .btn{text-align:left;justify-content:flex-start}
+.vparts{position:absolute;right:46px;top:12px;bottom:12px;width:300px;background:rgba(10,12,11,.86);backdrop-filter:blur(6px);border:1px solid var(--line2);border-radius:10px;display:flex;flex-direction:column;overflow:hidden}
+.vparts[hidden]{display:none}.vparts-h{padding:10px 12px;border-bottom:1px solid var(--line2);display:flex;flex-direction:column;gap:2px}
+#vPartList{overflow:auto;padding:6px 4px 10px}.vfig{font-size:12px;color:var(--mute);padding:8px 8px 4px}
+.vpart{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;align-items:center;padding:5px 8px;border-radius:6px;cursor:pointer}
+.vpart:hover{background:rgba(255,255,255,.05)}.vpart.sel{background:rgba(45,200,110,.14);outline:1px solid var(--acc)}
+.vpart input{grid-row:span 2;accent-color:var(--acc)}.vpart .nm{font-weight:600;font-size:13px}.vpart .src{font-size:11px;color:var(--mute);grid-column:2}.vpart .src.mod{color:var(--acc)}
+.vpart .more{grid-column:2;font-size:11px;color:var(--mute);display:none}.vpart.sel .more{display:block}
+.vbgs{gap:6px;margin-right:6px}.vbg{width:22px;height:22px;border-radius:50%;border:1px solid var(--line2);cursor:pointer;padding:0}
+.vbg[aria-pressed="true"]{outline:2px solid var(--acc);outline-offset:2px}.vbg:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.vheight{position:absolute;right:14px;top:50%;transform:translateY(-50%);height:46%;width:22px;writing-mode:vertical-lr;direction:rtl;accent-color:var(--acc);opacity:.75}
+.vheight:hover,.vheight:focus-visible{opacity:1}
+.vstage canvas:focus{outline:none}
+.seg{display:flex;gap:4px}.seg .btn[aria-pressed="true"]{border-color:var(--acc);color:var(--acc)}
+.modal{width:min(520px,100%);background:var(--s1);border:1px solid var(--line2);border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:12px;max-height:90vh;overflow:auto}
+.modal h2{font-size:19px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#fff;color:#000;font-weight:600;padding:10px 16px;border-radius:8px;z-index:40;display:none;max-width:80vw}
+.toast.on{display:block}
+.toast.err{background:#fecaca}
+</style>
+<div class="drawer" id="drawer" aria-live="polite">
+  <div class="drawer-h" id="drawerH"><span class="spin" id="spin"></span><strong id="jobTitle">Working</strong><span class="mute" id="jobState"></span><span class="last" id="jobLast"></span><button class="btn sm" id="hideDrawer" style="margin-left:auto">Hide</button></div>
+  <pre id="jobLog"></pre>
+</div>
+<div class="modal-bg" id="viewerBg"><div class="modal viewer" role="dialog" aria-modal="true" aria-labelledby="vTitle">
+  <div class="row"><h2 id="vTitle" class="grow">3D view</h2>
+    <div class="seg vbgs" id="vBgs" role="group" aria-label="Background"></div>
+    <button class="btn sm" id="vPartsBtn" aria-expanded="false" aria-controls="vParts" title="The model's parts: where each comes from, and hiding them">Parts</button>
+    <button class="btn sm" id="vWeapons" aria-pressed="false" hidden title="Weapons sit where the model's rest pose puts them, often inside the body">Show weapons</button>
+    <button class="btn sm" id="vClose">Close</button></div>
+  <div class="vstage"><canvas id="vCanvas" tabindex="0" aria-label="3D model: drag to turn, arrow keys to move up and down"></canvas><div class="vmsg" id="vMsg"></div>
+    <div class="vtools" role="toolbar" aria-label="View">
+      <div class="seg" role="group" aria-label="Framing"><button class="btn sm" data-frame="full" title="The whole model">Full</button><button class="btn sm" data-frame="upper" title="Head and chest (again: the next figure)">Upper</button><button class="btn sm" data-frame="face" title="The face (again: the next figure)">Face</button></div>
+      <div class="seg" role="group" aria-label="Mods"><button class="btn sm" id="vModsOn" aria-pressed="true" title="As the game loads it now, with your mods and swaps">With mods</button><button class="btn sm" id="vModsSwaps" aria-pressed="false" title="The game's files with your skin and emote swaps, no other mods">Swaps only</button><button class="btn sm" id="vModsOff" aria-pressed="false" title="The game's own files, no mods or swaps">Game only</button></div>
+      <span class="vanim" id="vAnimBox" hidden><button class="btn sm" id="vAnim" aria-pressed="false" title="Play or pause the animation">Animate</button><select class="btn sm" id="vAnimPick" aria-label="Animation" title="The lobby idle, or one of the hero's emotes"><option value="">Lobby idle</option></select></span>
+      <button class="btn sm" id="vSpin" aria-pressed="false" title="Turn the model slowly">Turn</button>
+      <span class="vsave"><button class="btn sm" id="vShot" aria-haspopup="true" aria-expanded="false">Save picture</button>
+        <span class="vshotmenu" id="vShotMenu" hidden><button class="btn sm" data-shot="bg">With background</button><button class="btn sm" data-shot="clear">See-through background</button><button class="btn sm" data-shot="open">Open pictures folder</button></span></span>
+    </div>
+    <div class="vparts" id="vParts" hidden><div class="vparts-h"><strong>Parts</strong><span class="sub">Click a part on the model to find it here</span></div><div id="vPartList"></div></div>
+    <input type="range" class="vheight" id="vHeight" min="0" max="1000" value="500" aria-label="Camera height" title="Camera height" orient="vertical"></div>
+  <p class="sub" id="vNote" style="margin:0">Drag to turn, scroll to zoom, right-drag (or Shift + drag) or the slider to move up and down, double-click to reset.</p>
+</div></div>
+<div class="modal-bg" id="modalBg"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle" id="modal"></div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+function fmtSize(b) {
+  if (b >= 1048576) return (b / 1048576).toFixed(1) + ' MB';
+  if (b >= 1024) return Math.round(b / 1024) + ' KB';
+  return b + ' B';
+}
+
+{
+const TOKEN = "__TOKEN__";
+const SK = __SKINS__;
+const CHROMAS = __CHROMAS__; // [chromaId, name, baseSkinId, baseName]
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function norm(j) { if (j && typeof j === 'object' && 'swaps' in j) { j.swaps = j.swaps || []; j.profiles = j.profiles || []; } return j; }
+async function api(path, body) {
+  const opt = { headers: { 'X-Token': TOKEN } };
+  if (body instanceof FormData) { opt.method = 'POST'; opt.body = body; }
+  else if (body !== undefined) { opt.method = 'POST'; opt.body = JSON.stringify(body); opt.headers['Content-Type'] = 'application/json'; }
+  const r = await fetch(path, opt);
+  let j = {}; try { j = await r.json(); } catch (e) {}
+  if (!r.ok) { const e = new Error(j.error || ('Request failed (' + r.status + ')')); e.busy = /^Another task is still running/.test(e.message); throw e; }
+  if (j.held === true) { const e = new Error(j.message || 'Waits until you close the game'); e.held = true; throw e; }
+  return norm(j);
+}
+// what waits for the game to close, by the mod or swap it is about
+const heldFor = key => (S.held || []).some(h => h.key && h.key === key);
+let toastT;
+function toast(msg, err, ms) { const t = $('toast'); t.textContent = msg; t.className = 'toast on' + (err ? ' err' : ''); clearTimeout(toastT); toastT = setTimeout(() => t.className = 'toast', ms || (err ? 6000 : 2600)); }
+// a change made while the game runs waits for it to close: say so, and show it waiting
+const run = fn => async (...a) => {
+  try { await fn(...a); } catch (e) {
+    if (e.busy) { showJob(); toast(e.message, false, 5000); return; }
+    if (!e.held) { toast(e.message, true); return; }
+    toast(e.message, false, 5000);
+    try { S = await api('/api/status'); refreshAll(); } catch (e2) {}
+  }
+};
+
+// ---- data ----
+const heroes = {}; // id -> {id, n, skins: Map(id -> name)}
+for (const h of SK) { heroes[h.id] = { id: h.id, n: h.n, skins: new Map(h.s.map(([i, n]) => [i, n.startsWith('Skin_') ? '' : n.replace(' (' + h.n + ')', '').replace(/ \(Costume\)$/, '')])) }; }
+// r: what the app found in the game files. The built-in list's names win (they read
+// better); the game's own names fill in skins and heroes the list doesn't have yet.
+function addGameSkins(r) {
+  const names = r.names || {}, heroNames = r.heroes || {};
+  for (const [hid, ids] of Object.entries(r.skins || {})) {
+    // playable heroes are 10xx; other folders are event-mode characters, bots and test models
+    if (!heroes[hid] && !/^10\d\d$/.test(hid)) continue;
+    if (!heroes[hid]) heroes[hid] = { id: hid, n: heroNames[hid] || 'Hero ' + hid, skins: new Map() };
+    const h = heroes[hid];
+    for (const id of ids) if (!h.skins.get(id)) h.skins.set(id, names[id] || '');
+  }
+  // colour variants the built-in list doesn't know yet go under the skin they recolor
+  for (const [cid, [n, base]] of Object.entries(r.chromas || {})) {
+    const h = heroes[cid.slice(0, 4)];
+    if (!h || chromaOf[cid]) continue;
+    chromaOf[cid] = { n, base };
+    if (base) { (chromasOf[base] = chromasOf[base] || []).push(cid); chromasOf[base].sort(); }
+    h.skins.set(cid, n);
+  }
+}
+const chromaOf = {}, chromasOf = {};
+for (const [cid, n, base] of CHROMAS) {
+  chromaOf[cid] = { n, base };
+  if (base) (chromasOf[base] = chromasOf[base] || []).push(cid);
+  const h = heroes[cid.slice(0, 4)]; if (h) h.skins.set(cid, n);
+}
+const isBaseFiles = id => id.endsWith('000');
+const skinName = id => { if (chromaOf[id]) return chromaOf[id].n; const h = heroes[id.slice(0, 4)]; const n = h && h.skins.get(id); return n || (id.endsWith('001') ? 'Default' : 'Unlisted skin'); };
+const skinSub = id => chromaOf[id] && chromaOf[id].base ? 'Colour of ' + skinName(chromaOf[id].base) : (!chromaOf[id] && !(heroes[id.slice(0, 4)] || { skins: new Map() }).skins.get(id) && !id.endsWith('001') ? 'No name in the game yet' : '');
+const openBases = new Set();
+const heroName = id => (heroes[id.slice(0, 4)] || { n: 'Hero ' + id.slice(0, 4) }).n;
+let S = { swaps: [], profiles: [] }, MODS = [], sel = null, filter = 'All', curHero = '1017';
+try { const saved = JSON.parse(localStorage.getItem('rsc-ui') || '{}'); if (saved.hero) curHero = saved.hero; } catch (e) {}
+
+const PH = '<svg class="ph" viewBox="0 0 96 132" aria-hidden="true"><circle cx="48" cy="34" r="22" fill="#333"/><path d="M8 132c4-38 20-56 40-56s36 18 40 56z" fill="#333"/></svg>';
+const PORT_HOST = 'http://localhost:' + location.port; // separate host = separate connection pool, so slow portraits never block the app
+const portrait = id => `<img alt="" loading="lazy" src="${PORT_HOST}/api/portrait?id=${id}&t=${TOKEN}" onerror="this.replaceWith(document.createRange().createContextualFragment(window.__PH))">`;
+window.__PH = PH;
+
+// ---- header chips ----
+// changes wait while the game runs or is being updated
+function waitWhen() { return S.running ? ' when the game closes' : S.updating ? ' when the update is done' : ''; }
+function renderChips() {
+  const c = [];
+  if (!S.found) c.push(`<button class="badge b-bad keep" data-go="settings">Game folder not set</button>`);
+  if (S.running) c.push(`<span class="badge b-bad" title="Changes to your mods and swaps wait until you close the game">Game running</span>`);
+  else if (S.updating) c.push(`<span class="badge b-bad" title="${esc(S.updating)}. Changes to your mods and swaps wait until it's done; then your swaps are rebuilt for the new version by themselves">Game updating</span>`);
+  const H = S.held || [];
+  if (H.length) c.push(`<button class="badge b-warn keep" id="chipHeld" title="Waiting for the game to close:\n${esc(H.map(h => '• ' + h.label).join('\n'))}\n\nClick to cancel them">${H.length} waiting for the game${S.updating && !S.running ? ' update' : ''}</button>`);
+  if (S.found) c.push(S.bypass && S.bypass.found ? `<button class="badge b-ok" data-go="settings">Bypass OK</button>` : `<button class="badge b-warn" data-go="settings">Bypass not found</button>`);
+  if (S.rebuild > 0) { const why = S.swaps.some(x => x.stale === 'missing') ? 'Swap files missing' : S.swaps.some(x => x.stale === 'format') ? 'Won\'t load' : S.swaps.some(x => x.stale === 'game') ? 'Game updated' : 'Mods changed'; c.push(`<button class="badge b-warn keep" id="chipRebuild" title="${why}: ${S.running ? 'rebuilt by itself once the game is closed, or ' : S.updating ? 'rebuilt by itself once the update is done' : ''}${S.updating && !S.running ? '' : 'rebuild now'}">${S.rebuild} to rebuild</button>`); }
+  const broken = MODS.filter(m => m.enabled && !m.isSwap && (m.load === 'fix' || m.load === 'repack') && !m.galactaOff).length;
+  if (broken) c.push(`<button class="badge b-bad keep" data-go="mods">${broken} mod${broken > 1 ? 's' : ''} won't load</button>`);
+  const P = S.portraits || {}; if (P.running) c.push(`<span class="badge b-info">Portraits${P.total ? ` ${P.ready}/${P.total}` : '…'}</span>`);
+  $('chips').innerHTML = c.join('');
+  // each label can shrink to its coloured dot; the full text stays in the tooltip
+  for (const b of $('chips').querySelectorAll('.badge')) {
+    const t = b.textContent;
+    if (!b.title) b.title = t;
+    b.setAttribute('aria-label', b.title);
+    b.innerHTML = `<span class="lbl">${esc(t)}</span>`;
+  }
+  fitChips();
+  $('chips').querySelectorAll('[data-go]').forEach(b => b.onclick = () => show(b.dataset.go));
+  const cr = $('chipRebuild'); if (cr) cr.onclick = run(() => rebuild(S.swaps.filter(x => x.stale).map(x => x.id)));
+  const ch = $('chipHeld'); if (ch) ch.onclick = run(async () => {
+    const H = S.held || [];
+    if (!await confirmBox('Cancel what waits for the game?', H.map(h => h.label).join(' · ') + '. These changes were made while the game was open and have not been made yet.', 'Cancel them')) return;
+    const r = await api('/api/held/cancel', {}); toast(`Cancelled ${r.cancelled} change${r.cancelled === 1 ? '' : 's'}`);
+    S = await api('/api/status'); refreshAll();
+  });
+}
+
+// shrink the less important status labels to dots when the title bar is short of room
+function fitChips() {
+  const c = $('chips'); c.classList.remove('compact');
+  if (c.scrollWidth > c.clientWidth + 1) c.classList.add('compact');
+}
+window.addEventListener('resize', fitChips);
+
+// ---- skin statuses ----
+function skinInfo(id) {
+  const out = { status: '—', cls: '', mods: [] };
+  // only swaps whose mod is actually in the game count
+  const live = s => s.enabled && s.builtAt && s.stale !== 'missing';
+  const asDst = S.swaps.find(s => s.dst === id && live(s));
+  const asSrc = S.swaps.filter(s => s.src === id && live(s));
+  for (const m of MODS) if (!m.isSwap && !m.galactaOff && (m.skins || []).includes(id)) out.mods.push(m);
+  const conflict = out.mods.some(m => m.enabled && (m.conflicts || []).length);
+  if (conflict) { out.status = 'Conflict'; out.cls = 'b-bad'; }
+  else if (asDst) { out.status = needsRebuild(asDst) ? 'Rebuild' : 'Swapped'; out.cls = needsRebuild(asDst) ? 'b-warn' : 'b-ok'; }
+  else if (out.mods.some(m => m.enabled)) { out.status = 'Modded'; out.cls = 'b-info'; }
+  // turned-off mods don't change the skin in game, so they aren't listed here
+  const on = out.mods.filter(m => m.enabled).map(m => m.name);
+  const off = out.mods.length - on.length;
+  let lead = '';
+  if (asDst) lead = 'Shows ' + skinName(asDst.src);
+  else if (asSrc.length) lead = 'Shown on ' + asSrc.map(s => skinName(s.dst)).join(', ');
+  const modTxt = on.length === 0 ? '' : on.length === 1 ? on[0] : on.length + ' mods';
+  out.text = [lead, modTxt].filter(Boolean).join(' · ') || (off ? off + ' mod' + (off > 1 ? 's' : '') + ' off' : 'None');
+  out.title = [lead, on.join('\n'), off ? off + ' turned off' : ''].filter(Boolean).join('\n');
+  return out;
+}
+const needsRebuild = s => !!(s.builtAt && s.stale);
+
+// ---- skins view ----
+function fillHeroes() {
+  const hs = Object.values(heroes).sort((a, b) => a.n.localeCompare(b.n));
+  $('hero').innerHTML = hs.map(h => `<option value="${h.id}">${esc(h.n)} (${h.id})</option>`).join('');
+  if (!heroes[curHero]) curHero = hs[0].id;
+  $('hero').value = curHero;
+}
+$('pills').innerHTML = ['All', 'Swapped', 'Modded', 'Conflicts'].map(p => `<button class="pill" aria-pressed="${p === 'All'}" data-p="${p}">${p}</button>`).join('');
+$('pills').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; filter = b.dataset.p; $('pills').querySelectorAll('.pill').forEach(x => x.setAttribute('aria-pressed', x === b)); renderRows(); };
+$('hero').onchange = () => { curHero = $('hero').value; try { localStorage.setItem('rsc-ui', JSON.stringify({ hero: curHero })); } catch (e) {} sel = null; renderRows(); renderDetail(); };
+let qT; $('q').oninput = () => { clearTimeout(qT); qT = setTimeout(renderRows, 120); };
+
+function visibleSkins() {
+  const q = $('q').value.trim().toLowerCase();
+  let list = [];
+  const hs = q ? Object.values(heroes) : [heroes[curHero]];
+  const flat = !!q || filter !== 'All';
+  for (const h of hs) for (const id of h.skins.keys()) {
+    if (isBaseFiles(id)) continue;
+    if (!flat && chromaOf[id] && chromaOf[id].base && h.skins.has(chromaOf[id].base)) continue; // shown under its base skin
+    const nm = skinName(id);
+    if (q && !(nm.toLowerCase().includes(q) || id.includes(q) || h.n.toLowerCase().includes(q))) continue;
+    list.push(id);
+  }
+  list.sort();
+  if (filter !== 'All') list = list.filter(id => { const i = skinInfo(id); return filter === 'Swapped' ? (i.status === 'Swapped' || i.status === 'Rebuild') : filter === 'Modded' ? i.mods.some(m => m.enabled) : i.status === 'Conflict'; });
+  return list;
+}
+function renderRows() {
+  const list = visibleSkins();
+  const flat = !!$('q').value.trim() || filter !== 'All';
+  if (sel && chromaOf[sel] && chromaOf[sel].base && !flat) openBases.add(chromaOf[sel].base);
+  const shown = [];
+  for (const id of list) { shown.push(id); if (!flat && openBases.has(id)) for (const c of (chromasOf[id] || [])) shown.push(c); }
+  if (!sel || !shown.includes(sel)) sel = list.find(id => !id.endsWith('001')) || list[0] || null;
+  $('rows').innerHTML = list.length ? shown.map(id => {
+    const i = skinInfo(id);
+    const isSub = !flat && chromaOf[id] && list.indexOf(id) < 0;
+    const cs = !flat ? (chromasOf[id] || []) : [];
+    const sub = [flat && $('q').value.trim() ? heroName(id) : '', skinSub(id)].filter(Boolean).join(' · ');
+    const tog = cs.length ? `<button class="ctog" data-ct="${id}" aria-expanded="${openBases.has(id)}"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>${cs.length} colour${cs.length > 1 ? 's' : ''}</button>` : '';
+    return `<div class="trow${isSub ? ' chroma' : ''}${id === sel ? ' sel' : ''}" data-id="${id}">
+      <div class="thumb">${portrait(id)}</div>
+      <div class="nm"><div style="font-weight:600">${esc(skinName(id))}</div>${sub && !isSub ? `<div class="sub">${esc(sub)}</div>` : ''}${tog}</div>
+      <span class="mute">${id}</span>
+      <span>${i.cls ? `<span class="badge ${i.cls}">${i.status}</span>` : '<span class="dim">—</span>'}</span>
+      <span class="sub clamp" style="font-size:13px;color:#d4d4d4" title="${esc(i.title)}">${esc(i.text)}</span>
+      <button class="btn sm" data-swap="${id}">Swap</button></div>`;
+  }).join('') : `<div class="empty">No skins match. Try another search or filter.</div>`;
+  renderDetail();
+}
+$('rows').onclick = e => { const t = e.target.closest('[data-ct]'); if (t) { const b = t.dataset.ct; openBases.has(b) ? openBases.delete(b) : openBases.add(b); if (!openBases.has(b) && chromaOf[sel] && chromaOf[sel].base === b) sel = b; renderRows(); return; }
+  const r = e.target.closest('.trow'); if (!r) return; sel = r.dataset.id; $('rows').querySelectorAll('.trow').forEach(x => x.classList.toggle('sel', x === r)); renderDetail(); if (e.target.closest('[data-swap]')) $('dst')?.focus(); };
+
+function renderDetail() {
+  const d = $('detail');
+  if (!sel) { d.innerHTML = `<div class="empty">Pick a skin on the left.</div>`; return; }
+  const h = heroes[sel.slice(0, 4)];
+  const ordered = [];
+  for (const id of [...h.skins.keys()].sort()) {
+    if (isBaseFiles(id) || (chromaOf[id] && chromaOf[id].base && h.skins.has(chromaOf[id].base))) continue;
+    ordered.push([id, false]);
+    for (const c of (chromasOf[id] || [])) ordered.push([c, true]);
+  }
+  const others = ordered.filter(([x]) => x !== sel).map(([x]) => x);
+  const isChroma = Object.fromEntries(ordered.map(([x, c]) => [x, c]));
+  const existing = S.swaps.find(s => s.src === sel);
+  const def = existing ? existing.dst : (others.find(x => x.endsWith('001')) || others[0]);
+  const i = skinInfo(sel);
+  // a colour (chroma) swap also takes the model mods installed on the skin it recolors
+  const base = chromaOf[sel] && chromaOf[sel].base;
+  const chained = i.mods.filter(m => m.enabled);
+  if (base) for (const m of MODS) if (m.enabled && !m.isSwap && !m.galactaOff && (m.chainSkins || []).includes(base) && !chained.includes(m)) chained.push(m);
+  d.innerHTML = `<div class="big">${portrait(sel)}<button class="btn sm view3d" id="view3d" title="See the skin's model as the game loads it now, with your mods and swaps"${!S.found ? ' disabled' : ''}>3D view</button></div>
+    <div><h2 style="font-size:22px">${esc(skinName(sel))}</h2><div class="mute">${sel} · ${esc(h.n)}${skinSub(sel) ? ' · ' + esc(skinSub(sel)) : ''}</div></div>
+    <label class="lbl">Show it when I equip
+      <select class="inp" id="dst">${others.map(x => `<option value="${x}"${x === def ? ' selected' : ''}>${isChroma[x] ? '\u00a0\u00a0\u00a0↳ ' : ''}${esc(skinName(x))} · ${x}</option>`).join('')}</select></label>
+    <div class="parts">
+      <label><input type="checkbox" id="pM" checked>Model</label>
+      <label><input type="checkbox" id="pF" checked>FX</label>
+      <label><input type="checkbox" id="pA" checked>Anims</label>
+      <label title="The skin's sound effects and its own voice lines: breathing and effort sounds for most skins, a whole voice for the few skins that have one"><input type="checkbox" id="pS" checked>Sounds &amp; voice</label>
+      <label title="The skin's show actor: its lobby, Customize and hero select effects and lighting, and its special MVP endings"><input type="checkbox" id="pL" checked>Lobby look</label></div>
+    <p class="sub" style="margin:0;font-size:12px;line-height:1.5">${chained.length ? `Includes ${chained.length} installed mod${chained.length > 1 ? 's' : ''}${base ? '' : ' on this skin'} (${esc(chained.map(m => m.name).join(', '))}). ` : ''}FX carries over the skin's ability effects, upgraded effects included, by changing the hero's Default effects: other skins of this hero that use those show them too. Sounds &amp; voice adds this skin's sounds and voice lines to the sound banks of the skin it shows on, where they play instead of that skin's (needs Project Galacta). Lobby look gives the skin its own lobby effects, lighting and MVP endings. Untick everything else for a sounds-only swap. Effects, animations and sounds are experimental: if they don't fit, only the model is swapped.</p>
+    <button class="btn primary" id="build" style="height:48px;margin-top:auto"${!S.found ? ' disabled' : ''}>${existing ? 'Rebuild swap' : 'Build swap'}${waitWhen()}</button>`;
+  $('view3d').onclick = () => openViewer(sel);
+  $('build').onclick = run(async () => {
+    const dst = $('dst').value;
+    const parts = { model: $('pM').checked, fx: $('pF').checked, anims: $('pA').checked, sounds: $('pS').checked, noShow: !$('pL').checked };
+    if (!parts.model && !parts.fx && !parts.anims && !parts.sounds) throw new Error('Tick at least one part to swap');
+    if (parts.sounds && !galactaReady()) {
+      // the skin's sounds go in the target's sound banks, which play through Galacta's loader
+      const r = await galactaBox(`${skinName(sel)}'s sounds go in a sound bank.`, 'Build without sounds');
+      if (r === 'skip') parts.sounds = false;
+      else if (r !== true) return;
+      if (!parts.model && !parts.fx && !parts.anims && !parts.sounds) return;
+    }
+    await api('/api/swaps/add', { src: sel, dst, parts });
+    openJob('Building ' + skinName(sel) + ' → ' + skinName(dst));
+  });
+}
+
+// ---- 3D view ----
+// The skin's model and colour textures as the game loads them now (mods and swaps on),
+// drawn with WebGL2 under a simple studio light (key, fill, rim). Heroes with two bodies
+// (Cloak & Dagger) stand side by side.
+const V = { gl: null, prog: null, meshes: [], hidden: new Set(), sel: null, hover: null, pickIds: [], yaw: 0, pitch: 0.05, dist: 0, center: [0, 0, 0], pan: [0, 0, 0], radius: 1, lo: [0, 0, 0], hi: [0, 0, 0], skin: '', seq: 0 };
+window.rscViewer = V; // for checking the viewer from developer tools
+function openViewer(skin) {
+  V.skin = skin; $('vTitle').textContent = skinName(skin) + ' · 3D view';
+  V.mods = 'all'; setModsButtons();
+  $('viewerBg').classList.add('on'); loadViewer();
+}
+// which files the model is read with: every mod that's on, only your swaps, or the game's own
+function setModsButtons() { for (const [id, k] of [['vModsOn', 'all'], ['vModsSwaps', 'swaps'], ['vModsOff', 'none']]) $(id).setAttribute('aria-pressed', V.mods === k); }
+for (const [id, k] of [['vModsOn', 'all'], ['vModsSwaps', 'swaps'], ['vModsOff', 'none']]) $(id).onclick = () => { if (V.mods !== k) { V.mods = k; setModsButtons(); loadViewer(true); } };
+$('vClose').onclick = () => { $('viewerBg').classList.remove('on'); V.meshes = []; };
+$('vWeapons').onclick = () => { V.weapons = !V.weapons; $('vWeapons').setAttribute('aria-pressed', V.weapons); $('vWeapons').textContent = V.weapons ? 'Hide weapons' : 'Show weapons'; drawViewer(); };
+function viewerGL() {
+  if (V.gl) return V.gl;
+  const gl = $('vCanvas').getContext('webgl2', { antialias: true });
+  if (!gl) throw new Error('This PC\'s graphics don\'t support WebGL2');
+  const sh = (t, src) => { const x = gl.createShader(t); gl.shaderSource(x, src); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
+  const p = gl.createProgram();
+  gl.attachShader(p, sh(gl.VERTEX_SHADER, `#version 300 es
+in vec3 aPos; in vec3 aNor; in vec2 aUV; in vec3 aTint; in vec4 aJ0, aJ1, aW0, aW1;
+uniform mat4 uMVP; uniform bool uSkin; uniform highp sampler2D uBones; out vec3 vNor; out vec2 vUV; out vec3 vPos; out vec3 vTint;
+// a bone's current pose (relative to its rest pose): four texels, one per column
+mat4 bone(float j) { int i = int(j + 0.5); return mat4(texelFetch(uBones, ivec2(0, i), 0), texelFetch(uBones, ivec2(1, i), 0), texelFetch(uBones, ivec2(2, i), 0), texelFetch(uBones, ivec2(3, i), 0)); }
+void main() {
+  vec4 p = vec4(aPos, 1.0); vec3 n = aNor;
+  float ws = dot(aW0, vec4(1.0)) + dot(aW1, vec4(1.0));
+  if (uSkin && ws > 0.5) { // moved by its bones (up to eight), blended by weight
+    mat4 m = bone(aJ0.x) * aW0.x;
+    if (aW0.y > 0.0) m += bone(aJ0.y) * aW0.y;
+    if (aW0.z > 0.0) m += bone(aJ0.z) * aW0.z;
+    if (aW0.w > 0.0) m += bone(aJ0.w) * aW0.w;
+    if (aW1.x > 0.0) m += bone(aJ1.x) * aW1.x;
+    if (aW1.y > 0.0) m += bone(aJ1.y) * aW1.y;
+    if (aW1.z > 0.0) m += bone(aJ1.z) * aW1.z;
+    if (aW1.w > 0.0) m += bone(aJ1.w) * aW1.w;
+    p = m * p; n = mat3(m) * n;
+  }
+  gl_Position = uMVP * p; vNor = n; vUV = aUV; vPos = p.xyz; vTint = aTint;
+}`));
+  gl.attachShader(p, sh(gl.FRAGMENT_SHADER, `#version 300 es
+precision highp float; in vec3 vNor; in vec2 vUV; in vec3 vPos; in vec3 vTint;
+uniform sampler2D uTex, uShine, uGlowTex; uniform bool uHasShine, uHasGlow, uHi; uniform vec3 uPick; uniform int uMode; uniform float uOpacity; uniform vec3 uEye, uKey, uFill, uRefl, uGlow, uBaseGlow; out vec4 o;
+void main() {
+  vec4 c = texture(uTex, vUV);
+  // 0 solid, 1 strands (solid where dense), 2 strands' soft edges, 3 see-through layer
+  float alpha = 1.0;
+  if (uMode == 1 && c.a < 0.25) discard;
+  if (uMode == 2) { if (c.a >= 0.25 || c.a < 0.03) discard; alpha = c.a / 0.25; }
+  if (uMode == 3) { alpha = c.a * uOpacity; if (alpha < 0.02) discard; }
+  vec3 v = normalize(uEye - vPos), n = normalize(vNor);
+  if (dot(n, v) < 0.0) n = -n; // both sides of thin parts
+  vec3 alb = pow(min(c.rgb * vTint * 2.0, vec3(1.0)), vec3(2.2)); // hair: its grey strands in its colour
+  // glow: the material's emissive colour where its mask says, and its own colour glowing
+  vec3 glow = alb * uBaseGlow;
+  if (uHasGlow) glow += pow(texture(uGlowTex, vUV).rgb, vec3(2.2)) * uGlow;
+  if (uMode >= 6) { // which part is where (7: strands, cut out)
+    if (uMode == 7 && c.a < 0.25) discard;
+    o = vec4(uPick, 1.0); return;
+  }
+  if (uMode >= 4) { // the glow alone, for the halo around it (5: strands, cut out)
+    if (uMode == 5 && c.a < 0.25) discard;
+    vec3 g = glow / (1.0 + glow);
+    o = vec4(pow(g, vec3(1.0 / 2.2)), 1.0); return;
+  }
+  float nk = max(dot(n, uKey), 0.0), nf = max(dot(n, uFill), 0.0);
+  vec3 light = vec3(0.30, 0.30, 0.32) + vec3(0.04, 0.04, 0.06) * n.y
+    + vec3(1.0, 0.97, 0.92) * 0.85 * nk + vec3(0.75, 0.82, 1.0) * 0.25 * nf;
+  vec3 col = alb * light;
+  col += alb * pow(1.0 - max(dot(n, v), 0.0), 4.0) * 0.45; // edges catch light in their own colour
+  col += vec3(0.06) * pow(max(dot(n, normalize(uKey + v)), 0.0), 60.0);
+  if (uHasShine) {
+    // the material's own shine: highlights in its specular colour, and mirror-like parts
+    // reflecting a studio (bright above, dark below)
+    vec4 sh = texture(uShine, vUV);
+    vec3 sc = pow(sh.rgb, vec3(2.2));
+    col += sc * pow(max(dot(n, normalize(uKey + v)), 0.0), 28.0) * 1.1;
+    vec3 r = reflect(-v, n);
+    vec3 env = mix(vec3(0.04, 0.04, 0.06), vec3(0.85, 0.88, 0.95), smoothstep(-0.1, 0.7, r.y)) + vec3(1.2) * pow(max(dot(r, uKey), 0.0), 20.0);
+    col += sh.a * uRefl * env * (0.08 + 1.4 * alb); // tinted by the surface, like coloured metal
+  }
+  col += glow;
+  float L = dot(col, vec3(0.2126, 0.7152, 0.0722));
+  col = max(vec3(0.0), mix(vec3(L), col, 1.15)); // a little more colour
+  if (L > 0.8) col *= (0.8 + (L - 0.8) / (1.0 + (L - 0.8) * 2.5)) / L; // soft top, same colour
+  vec3 outc = pow(col, vec3(1.0 / 2.2));
+  if (uHi) outc = mix(outc, vec3(0.25, 0.95, 0.55), 0.38); // the part picked in the parts list
+  o = vec4(outc, alpha);
+}`));
+  gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  V.gl = gl; V.prog = p; return gl;
+}
+const b64arr = (s, T) => { const b = atob(s || ''); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new T(u.buffer); };
+// ---- bones: a mesh's rest pose, and an animation's pose each frame ----
+// transforms are Unreal's (rotation x y z w, translation, scale), as column-major 4x4
+// matrices; the viewer shows Unreal's (x, y, z) as (x, z, y), each figure shifted along x
+function trsMat(q, t, s) {
+  const [x, y, z, w] = q, xx = x * x, yy = y * y, zz = z * z, xy = x * y, xz = x * z, yz = y * z, wx = w * x, wy = w * y, wz = w * z;
+  return [(1 - 2 * (yy + zz)) * s[0], 2 * (xy + wz) * s[0], 2 * (xz - wy) * s[0], 0,
+    2 * (xy - wz) * s[1], (1 - 2 * (xx + zz)) * s[1], 2 * (yz + wx) * s[1], 0,
+    2 * (xz + wy) * s[2], 2 * (yz - wx) * s[2], (1 - 2 * (xx + yy)) * s[2], 0, t[0], t[1], t[2], 1];
+}
+function inv4(m) {
+  const a = m, o = new Array(16);
+  o[0] = a[5] * a[10] * a[15] - a[5] * a[11] * a[14] - a[9] * a[6] * a[15] + a[9] * a[7] * a[14] + a[13] * a[6] * a[11] - a[13] * a[7] * a[10];
+  o[4] = -a[4] * a[10] * a[15] + a[4] * a[11] * a[14] + a[8] * a[6] * a[15] - a[8] * a[7] * a[14] - a[12] * a[6] * a[11] + a[12] * a[7] * a[10];
+  o[8] = a[4] * a[9] * a[15] - a[4] * a[11] * a[13] - a[8] * a[5] * a[15] + a[8] * a[7] * a[13] + a[12] * a[5] * a[11] - a[12] * a[7] * a[9];
+  o[12] = -a[4] * a[9] * a[14] + a[4] * a[10] * a[13] + a[8] * a[5] * a[14] - a[8] * a[6] * a[13] - a[12] * a[5] * a[10] + a[12] * a[6] * a[9];
+  o[1] = -a[1] * a[10] * a[15] + a[1] * a[11] * a[14] + a[9] * a[2] * a[15] - a[9] * a[3] * a[14] - a[13] * a[2] * a[11] + a[13] * a[3] * a[10];
+  o[5] = a[0] * a[10] * a[15] - a[0] * a[11] * a[14] - a[8] * a[2] * a[15] + a[8] * a[3] * a[14] + a[12] * a[2] * a[11] - a[12] * a[3] * a[10];
+  o[9] = -a[0] * a[9] * a[15] + a[0] * a[11] * a[13] + a[8] * a[1] * a[15] - a[8] * a[3] * a[13] - a[12] * a[1] * a[11] + a[12] * a[3] * a[9];
+  o[13] = a[0] * a[9] * a[14] - a[0] * a[10] * a[13] - a[8] * a[1] * a[14] + a[8] * a[2] * a[13] + a[12] * a[1] * a[10] - a[12] * a[2] * a[9];
+  o[2] = a[1] * a[6] * a[15] - a[1] * a[7] * a[14] - a[5] * a[2] * a[15] + a[5] * a[3] * a[14] + a[13] * a[2] * a[7] - a[13] * a[3] * a[6];
+  o[6] = -a[0] * a[6] * a[15] + a[0] * a[7] * a[14] + a[4] * a[2] * a[15] - a[4] * a[3] * a[14] - a[12] * a[2] * a[7] + a[12] * a[3] * a[6];
+  o[10] = a[0] * a[5] * a[15] - a[0] * a[7] * a[13] - a[4] * a[1] * a[15] + a[4] * a[3] * a[13] + a[12] * a[1] * a[7] - a[12] * a[3] * a[5];
+  o[14] = -a[0] * a[5] * a[14] + a[0] * a[6] * a[13] + a[4] * a[1] * a[14] - a[4] * a[2] * a[13] - a[12] * a[1] * a[6] + a[12] * a[2] * a[5];
+  o[3] = -a[1] * a[6] * a[11] + a[1] * a[7] * a[10] + a[5] * a[2] * a[11] - a[5] * a[3] * a[10] - a[9] * a[2] * a[7] + a[9] * a[3] * a[6];
+  o[7] = a[0] * a[6] * a[11] - a[0] * a[7] * a[10] - a[4] * a[2] * a[11] + a[4] * a[3] * a[10] + a[8] * a[2] * a[7] - a[8] * a[3] * a[6];
+  o[11] = -a[0] * a[5] * a[11] + a[0] * a[7] * a[9] + a[4] * a[1] * a[11] - a[4] * a[3] * a[9] - a[8] * a[1] * a[7] + a[8] * a[3] * a[5];
+  o[15] = a[0] * a[5] * a[10] - a[0] * a[6] * a[9] - a[4] * a[1] * a[10] + a[4] * a[2] * a[9] + a[8] * a[1] * a[6] - a[8] * a[2] * a[5];
+  const det = a[0] * o[0] + a[1] * o[4] + a[2] * o[8] + a[3] * o[12];
+  return o.map(x => x / (det || 1));
+}
+// a skinned mesh: joint/weight attributes, rest pose, and a texture for its bones' poses
+function viewerSkin(gl, s, n, dx) {
+  const nb = s.bones.length, pose = b64arr(s.pose, Float32Array);
+  const joints = b64arr(s.joints, Uint16Array), weights = b64arr(s.weights, Uint8Array);
+  if (joints.length !== 8 * n || weights.length !== 8 * n || pose.length !== 10 * nb) return null;
+  const local = [], rest = [], inv = [];
+  for (let b = 0; b < nb; b++) {
+    local[b] = trsMat(pose.subarray(10 * b, 10 * b + 4), pose.subarray(10 * b + 4, 10 * b + 7), pose.subarray(10 * b + 7, 10 * b + 10));
+    rest[b] = s.parents[b] < 0 ? local[b] : mul4(rest[s.parents[b]], local[b]);
+    inv[b] = inv4(rest[b]);
+  }
+  const jb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, jb); gl.bufferData(gl.ARRAY_BUFFER, joints, gl.STATIC_DRAW);
+  for (const [a, off] of [['aJ0', 0], ['aJ1', 8]]) { const l = gl.getAttribLocation(V.prog, a); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 4, gl.UNSIGNED_SHORT, false, 16, off); }
+  const wb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, wb); gl.bufferData(gl.ARRAY_BUFFER, weights, gl.STATIC_DRAW);
+  for (const [a, off] of [['aW0', 0], ['aW1', 4]]) { const l = gl.getAttribLocation(V.prog, a); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 4, gl.UNSIGNED_BYTE, true, 8, off); }
+  const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 4, nb, 0, gl.RGBA, gl.FLOAT, null);
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  const head = s.bones.findIndex(b => b.toLowerCase() === 'head');
+  return { nb, names: s.bones, parents: s.parents, pose, local, inv, dx, tex, data: new Float32Array(16 * nb), anim: null, track: null, at: -1, head, headRest: head >= 0 ? rest[head][14] : 0, lift: 0 };
+}
+// the lobby idle of each figure, when the game has one: played on its skinned meshes
+async function loadAnims(seq, keepView, emote = '') {
+  V.animT = 0;
+  if (!emote) { V.playing = false; $('vAnimBox').hidden = true; $('vAnim').setAttribute('aria-pressed', 'false'); $('vAnimPick').value = ''; }
+  const bodies = [...new Set(V.meshes.filter(m => m.sk).map(m => m.body))];
+  let missing = 0, why = '';
+  for (const body of bodies) {
+    const get = e => api(`/api/preview/anim?skin=${V.skin}&body=${encodeURIComponent(body)}&mods=${V.mods !== 'none' ? 1 : 0}${e ? '&emote=' + e : ''}`);
+    let a;
+    try { a = await get(emote); } catch (e) {
+      if (!emote) continue;
+      missing++; why = e.message; // a figure without this emote keeps its idle
+      try { a = await get(''); } catch (e2) { continue; }
+    }
+    if (seq !== V.seq) return;
+    const A = { rate: a.rate || 30, samples: a.samples, loops: a.loops, rot: b64arr(a.rot, Int16Array), pos: b64arr(a.pos, Float32Array), scale: a.scale ? b64arr(a.scale, Float32Array) : null, nt: a.bones.length,
+      fit: a.fit || '', rest: a.rest ? b64arr(a.rest, Float32Array) : null };
+    const trackOf = new Map(a.bones.map((b, i) => [b.toLowerCase(), i]));
+    for (const m of V.meshes) {
+      if (!m.sk || m.body !== body) continue;
+      m.sk.track = m.sk.names.map(b => trackOf.has(b.toLowerCase()) ? trackOf.get(b.toLowerCase()) : -1);
+      m.sk.modes = A.fit && A.rest ? fitModes(m.sk.names, m.sk.parents, A.fit === 'follow') : null;
+      m.sk.anim = A; m.sk.at = -1;
+    }
+  }
+  if (seq !== V.seq) return;
+  if (emote && missing === bodies.length) { toast(why || 'Couldn\'t play that emote', true); $('vAnimPick').value = V.animChoice || ''; return; }
+  if (V.meshes.some(m => m.sk && m.sk.anim)) {
+    V.animChoice = emote;
+    $('vAnimBox').hidden = false; V.playing = true; $('vAnim').setAttribute('aria-pressed', 'true');
+    fitPosed(keepView);
+    kickViewer();
+    if (!emote) fillAnimPick();
+  }
+}
+// how a body keeps its own build in another hero's emote (as the app's emote swaps set the
+// skeleton, see skeletonfit.go): 1 its own bone lengths, 2 the animation's scaled to it,
+// 3 the animation's movement on its own pose (the face), 0 the animation's
+const BODY_BONE = /^(spine_0\d|neck_0\d|head|clavicle_[lr]|upperarm_[lr]|lowerarm_[lr]|hand_[lr]|thigh_[lr]|calf_[lr]|foot_[lr]|ball_[lr]|(upperarm|lowerarm|thigh|calf)_twist_0\d_[lr]|(thumb|index|middle|ring|pinky)_0\d_[lr]|(index|middle|ring|pinky)_metacarpal_[lr])$/;
+function fitModes(names, parents, follow) {
+  const under = [];
+  return names.map((n, i) => {
+    const b = n.toLowerCase(), p = parents[i];
+    under[i] = p >= 0 && p < i && (under[p] || names[p].toLowerCase() === 'head');
+    if (under[i]) return 3;
+    if (follow) return 0;
+    if (b === 'pelvis') return 2;
+    return BODY_BONE.test(b) ? 1 : 0;
+  });
+}
+// the hero's emotes to play instead of the idle (from the Emotes page's list of the game's
+// emotes, read once)
+async function fillAnimPick() {
+  const sel = $('vAnimPick'), hero = V.skin.slice(0, 4);
+  if (!EMOTES) { try { await loadEmotes(); } catch (e) {} }
+  const bodies = new Set(V.meshes.filter(m => m.sk).map(m => m.body.length === 4 ? m.body + '0' : m.body));
+  const list = ((EMOTES || {}).heroes || {})[hero] || [];
+  // named emotes by name, then the ones the game gives no name (by number)
+  const opts = list.filter(e => e.bodies.some(b => bodies.has(b))).sort((a, b) => (!a.name - !b.name) || (a.name || a.id).localeCompare(b.name || b.id));
+  sel.innerHTML = '<option value="">Lobby idle</option>' + (EMOTES ? '' : '<option value="" disabled>Emotes: still reading the game\'s list</option>')
+    + opts.map(e => { const sw = V.mods !== 'none' && emoteSwapOn(hero, e.id); return `<option value="${e.id}">${esc(e.name || 'Unnamed emote ' + e.id)}${sw ? esc(' (swapped: plays ' + emoteName(sw.src) + ')') : ''}</option>`; }).join('');
+  sel.value = V.animChoice || '';
+}
+// the switched-on, built emote swap a hero's emote plays through (the game plays its source)
+function emoteSwapOn(hero, id) { return (S.swaps || []).find(s => s.kind === 'emote' && s.enabled && s.builtAt > 0 && s.dst === id && (s.hero || s.dst.slice(0, 4)) === hero); }
+$('vAnimPick').addEventListener('focus', () => { if (!EMOTES) fillAnimPick(); });
+$('vAnimPick').addEventListener('change', () => loadAnims(V.seq, true, $('vAnimPick').value));
+// the view fitted to the pose (a floating hero is higher than his rest pose): bounds of
+// the posed model, each figure's footprint
+function fitPosed(keepView) {
+  poseViewer(V.gl);
+  const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], byBody = {};
+  for (const m of V.meshes) {
+    const g = byBody[m.body] ||= [1e9, -1e9, 1e9, -1e9, 1e9, -1e9], sk = m.sk && m.sk.anim ? m.sk : null, pos = m.pos, n = pos.length / 3;
+    for (let v = 0; v < n; v++) {
+      let x = pos[3 * v], y = pos[3 * v + 1], z = pos[3 * v + 2];
+      if (sk) {
+        let ws = 0, px = 0, py = 0, pz = 0;
+        for (let k = 0; k < 8; k++) {
+          const w = sk.weights[8 * v + k] / 255; if (!w) continue;
+          const M = sk.data, o = 16 * sk.joints[8 * v + k];
+          px += w * (M[o] * x + M[o + 4] * y + M[o + 8] * z + M[o + 12]);
+          py += w * (M[o + 1] * x + M[o + 5] * y + M[o + 9] * z + M[o + 13]);
+          pz += w * (M[o + 2] * x + M[o + 6] * y + M[o + 10] * z + M[o + 14]);
+          ws += w;
+        }
+        if (ws > 0.5) { x = px; y = py; z = pz; }
+      }
+      const p = [x, y, z];
+      for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); }
+      g[0] = Math.min(g[0], x); g[1] = Math.max(g[1], x); g[2] = Math.min(g[2], z); g[3] = Math.max(g[3], z); g[4] = Math.min(g[4], y); g[5] = Math.max(g[5], y);
+    }
+  }
+  for (const m of V.meshes) if (m.sk) m.sk.fitLift = m.sk.anim ? m.sk.lift : 0; // the bounds already have this pose's lift
+  V.lo = lo; V.hi = hi;
+  V.groups = Object.entries(byBody).map(([k, g]) => (g.body = k, g)).sort((a, b) => a[0] - b[0]);
+  V.center = [0, 1, 2].map(k => (lo[k] + hi[k]) / 2); V.radius = Math.max(...[0, 1, 2].map(k => hi[k] - lo[k])) / 2 || 100;
+  if (!keepView) resetView(); else syncHeight();
+  drawViewer();
+}
+// how far a figure's head has moved up since the view was fitted (framing follows it)
+function headLift(body) { const m = V.meshes.find(m => m.sk && m.sk.anim && m.sk.head >= 0 && m.body === body); return m ? m.sk.lift - (m.sk.fitLift || 0) : 0; }
+// every skinned mesh's bones at the current time, into its bone texture
+function poseViewer(gl) {
+  const C = (m, dx) => { // Unreal space -> the viewer's, for a pose relative to the rest pose
+    const o = new Array(16), sw = [0, 2, 1, 3];
+    for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c * 4 + r] = m[sw[c] * 4 + sw[r]];
+    // shifted along x: T(dx) * M * T(-dx)
+    for (let r = 0; r < 3; r++) o[12 + r] += dx * ((r === 0 ? 1 : 0) - o[r]);
+    return o;
+  };
+  for (const m of V.meshes) {
+    const sk = m.sk;
+    if (!sk || !sk.anim) continue;
+    const A = sk.anim, span = A.loops ? A.samples : Math.max(1, A.samples - 1);
+    let f = (V.animT * A.rate) % span; if (f < 0) f += span;
+    const s0 = Math.floor(f), a = f - s0, s1 = s0 + 1 >= A.samples ? (A.loops ? 0 : A.samples - 1) : s0 + 1;
+    const key = s0 + a;
+    if (key === sk.at) continue;
+    sk.at = key;
+    const glob = new Array(sk.nb);
+    for (let b = 0; b < sk.nb; b++) {
+      const t = sk.track[b];
+      let L = sk.local[b];
+      if (t >= 0) {
+        const i0 = s0 * A.nt + t, i1 = s1 * A.nt + t;
+        const q0 = A.rot.subarray(4 * i0, 4 * i0 + 4), q1 = A.rot.subarray(4 * i1, 4 * i1 + 4);
+        const sgn = q0[0] * q1[0] + q0[1] * q1[1] + q0[2] * q1[2] + q0[3] * q1[3] < 0 ? -1 : 1;
+        let q = [0, 1, 2, 3].map(k => q0[k] + (sgn * q1[k] - q0[k]) * a);
+        const ql = Math.hypot(...q) || 1; q = q.map(x => x / ql);
+        let p = [0, 1, 2].map(k => A.pos[3 * i0 + k] + (A.pos[3 * i1 + k] - A.pos[3 * i0 + k]) * a);
+        const mode = sk.modes ? sk.modes[b] : 0;
+        if (mode > 0) { // another hero's emote on this body (as the swap sets the skeleton)
+          const own = [0, 1, 2].map(k => sk.pose[10 * b + 4 + k]), theirs = [0, 1, 2].map(k => A.rest[3 * t + k]);
+          if (mode === 1) p = own;
+          else if (mode === 2) { const r = Math.hypot(...own) / (Math.hypot(...theirs) || 1); p = p.map(x => x * r); }
+          else p = [0, 1, 2].map(k => own[k] + p[k] - theirs[k]);
+        }
+        const sc = A.scale ? [0, 1, 2].map(k => A.scale[3 * i0 + k] + (A.scale[3 * i1 + k] - A.scale[3 * i0 + k]) * a) : [1, 1, 1];
+        L = trsMat(q, p, sc);
+      }
+      glob[b] = sk.parents[b] < 0 ? L : mul4(glob[sk.parents[b]], L);
+      if (b === sk.head) sk.lift = glob[b][14] - sk.headRest; // how far the pose moves the head up
+      sk.data.set(C(mul4(glob[b], sk.inv[b]), sk.dx), 16 * b);
+    }
+    gl.bindTexture(gl.TEXTURE_2D, sk.tex);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 4, sk.nb, gl.RGBA, gl.FLOAT, sk.data);
+  }
+}
+async function loadViewer(keepView) {
+  const seq = ++V.seq;
+  $('vMsg').textContent = { all: 'Reading the model with your mods…', swaps: 'Reading the model with your swaps…' }[V.mods] || 'Reading the game\'s own model…'; V.meshes = []; drawViewer();
+  try {
+    const m = await api(`/api/preview?skin=${V.skin}&lobby=1&mods=${{ all: 1, swaps: 'swaps' }[V.mods] || 0}`);
+    if (seq !== V.seq) return;
+    const gl = viewerGL();
+    // positions: Unreal's (x forward, y right, z up) as (x, z, y), upright, facing the camera
+    const parts = m.meshes.map(me => {
+      const raw = b64arr(me.positions, Float32Array), n = raw.length / 3, pos = new Float32Array(raw.length);
+      for (let i = 0; i < n; i++) { pos[3 * i] = raw[3 * i]; pos[3 * i + 1] = raw[3 * i + 2]; pos[3 * i + 2] = raw[3 * i + 1]; }
+      return { me, pos, n, dx: 0 };
+    });
+    // one group per body; with two or more, side by side along x with a gap
+    const bodies = [...new Set(parts.map(p => p.me.body || ''))].sort();
+    if (bodies.length > 1) {
+      const named = bodies.filter(b => b);
+      const groups = named.map(b => parts.filter(p => (p.me.body || named[0]) === b));
+      const boxes = groups.map(g => { let lo = 1e9, hi = -1e9; for (const p of g) for (let i = 0; i < p.n; i++) { lo = Math.min(lo, p.pos[3 * i]); hi = Math.max(hi, p.pos[3 * i]); } return [lo, hi]; });
+      const gap = Math.max(...boxes.map(b => b[1] - b[0])) * 0.25;
+      let x = 0; const at = boxes.map(b => { const w = b[1] - b[0], c = x + w / 2; x += w + gap; return c - (b[0] + b[1]) / 2; });
+      const shift = x - gap; // total width
+      groups.forEach((g, gi) => { for (const p of g) { p.dx = at[gi] - shift / 2; for (let i = 0; i < p.n; i++) p.pos[3 * i] += p.dx; } });
+    }
+    let lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+    for (const p of parts) for (let i = 0; i < p.n; i++) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p.pos[3 * i + k]); hi[k] = Math.max(hi[k], p.pos[3 * i + k]); }
+    // each figure's footprint, for its floor shadow
+    const byBody = {};
+    for (const p of parts) {
+      const g = byBody[p.me.body || ''] ||= [1e9, -1e9, 1e9, -1e9, 1e9, -1e9];
+      for (let i = 0; i < p.n; i++) { g[0] = Math.min(g[0], p.pos[3 * i]); g[1] = Math.max(g[1], p.pos[3 * i]); g[2] = Math.min(g[2], p.pos[3 * i + 2]); g[3] = Math.max(g[3], p.pos[3 * i + 2]); g[4] = Math.min(g[4], p.pos[3 * i + 1]); g[5] = Math.max(g[5], p.pos[3 * i + 1]); }
+    }
+    V.groups = Object.entries(byBody).map(([k, g]) => (g.body = k, g)).sort((a, b) => a[0] - b[0]); V.focus = 0; V.lastFrame = '';
+    const texs = {};
+    V.meshes = parts.map(({ me, pos, n, dx }) => {
+      const idx = b64arr(me.indices, Uint32Array), uv = me.uvs ? b64arr(me.uvs, Float32Array) : new Float32Array(2 * n);
+      const nor = new Float32Array(pos.length);
+      for (let i = 0; i < idx.length; i += 3) {
+        const a = 3 * idx[i], b = 3 * idx[i + 1], c = 3 * idx[i + 2];
+        const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], vx = pos[c] - pos[a], vy = pos[c + 1] - pos[a + 1], vz = pos[c + 2] - pos[a + 2];
+        const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+        for (const j of [a, b, c]) { nor[j] += nx; nor[j + 1] += ny; nor[j + 2] += nz; }
+      }
+      const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+      for (const [d, name, size] of [[pos, 'aPos', 3], [nor, 'aNor', 3], [uv.length === 2 * n ? uv : new Float32Array(2 * n), 'aUV', 2]]) {
+        const loc = gl.getAttribLocation(V.prog, name), bo = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, bo); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
+      }
+      const tl = gl.getAttribLocation(V.prog, 'aTint');
+      if (me.tint) {
+        const tb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, tb); gl.bufferData(gl.ARRAY_BUFFER, b64arr(me.tint, Uint8Array), gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(tl); gl.vertexAttribPointer(tl, 3, gl.UNSIGNED_BYTE, true, 0, 0);
+      } else { gl.disableVertexAttribArray(tl); gl.vertexAttrib3f(tl, 0.5, 0.5, 0.5); }
+      const sk = me.skin ? viewerSkin(gl, me.skin, n, dx) : null;
+      if (sk) { sk.joints = b64arr(me.skin.joints, Uint16Array); sk.weights = b64arr(me.skin.weights, Uint8Array); }
+      if (!sk) for (const a of ['aJ0', 'aJ1', 'aW0', 'aW1']) { const l = gl.getAttribLocation(V.prog, a); gl.disableVertexAttribArray(l); gl.vertexAttrib4f(l, 0, 0, 0, 0); }
+      const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+      gl.bindVertexArray(null);
+      for (const s of me.sections) for (const k of [s.tex, s.shine, s.glow]) if (k && !texs[k]) texs[k] = viewerTexture(gl, k);
+      // a model whose colours weren't found is still shown, in grey
+      return { vao, sections: me.sections, plain: !me.sections.some(s => s.tex), from: me.from || '', name: me.name, body: me.body || '', sk, pos };
+    });
+    V.textures = texs; V.lo = lo; V.hi = hi; V.floorY = lo[1];
+    if (!keepView) { V.hidden = new Set(); V.sel = null; }
+    V.hover = null; buildPartList();
+    V.hasGlow = m.meshes.some(me => me.sections.some(s => s.glow || (s.baseGlow || []).some(x => x > 0)));
+    if (!keepView) { V.weapons = false; $('vWeapons').setAttribute('aria-pressed', 'false'); $('vWeapons').textContent = 'Show weapons'; }
+    $('vWeapons').hidden = !m.meshes.some(me => me.sections.some(s => s.weapon && s.tex));
+    V.center = [0, 1, 2].map(k => (lo[k] + hi[k]) / 2); V.radius = Math.max(...[0, 1, 2].map(k => hi[k] - lo[k])) / 2 || 100;
+    if (!keepView) resetView();
+    const missing = m.meshes.filter(me => me.sections.some(s => s.tex)).reduce((n, me) => n + me.sections.filter(s => !s.tex).length, 0);
+    const plain = m.meshes.filter(me => !me.sections.some(s => s.tex)).length;
+    $('vMsg').textContent = '';
+    loadAnims(seq, keepView);
+    $('vNote').textContent = 'Drag to turn, scroll to zoom, right-drag (or Shift + drag) or the slider to move up and down, double-click to reset.'
+      + (missing ? ` ${missing} effect layer(s) (rim light, eye shine and the like) aren't drawn.` : '') + (plain ? ` ${plain} model(s) shown in grey: their colours weren't found.` : '') + (m.lobby ? '' : ' This skin has no separate lobby model: this is its in-match one.') + ((m.notes || []).length ? ' (' + m.notes.join('; ') + ')' : '');
+    drawViewer();
+  } catch (e) { if (seq === V.seq) $('vMsg').textContent = e.message; }
+}
+function resetView() { V.yaw = 0; V.pitch = 0.05; V.dist = V.radius * 2.6; V.pan = [0, 0, 0]; syncHeight(); }
+function syncHeight() { const h = $('vHeight'), span = (V.hi[1] - V.lo[1]) || 1; h.value = Math.round(500 + 1000 * V.pan[1] / span); }
+function greyTexture(gl) {
+  if (V.grey) return V.grey;
+  V.grey = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, V.grey);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([170, 172, 176, 255]));
+  return V.grey;
+}
+function viewerTexture(gl, key) {
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([158, 163, 168, 255]));
+  const img = new Image();
+  img.onload = () => { gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img); gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT); drawViewer(); };
+  img.src = '/api/preview/tex?t=' + TOKEN + '&k=' + encodeURIComponent(key);
+  return t;
+}
+function viewerCamera() {
+  const cy = Math.cos(V.yaw), sy = Math.sin(V.yaw), cp = Math.cos(V.pitch), sp = Math.sin(V.pitch);
+  const target = [0, 1, 2].map(k => V.center[k] + V.pan[k]);
+  const eye = [target[0] + V.dist * sy * cp, target[1] + V.dist * sp, target[2] + V.dist * cy * cp];
+  const f = norm3(sub3(target, eye)), r = norm3(cross3(f, [0, 1, 0])), u = cross3(r, f);
+  return { eye, f, r, u };
+}
+function drawViewer() {
+  const cv = $('vCanvas'), gl = V.gl;
+  if (!gl) return;
+  const w = cv.clientWidth * devicePixelRatio | 0, h = cv.clientHeight * devicePixelRatio | 0;
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  if (!V.meshes.length) return;
+  gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.useProgram(V.prog);
+  const { eye, f, r, u } = viewerCamera();
+  const view = [r[0], u[0], -f[0], 0, r[1], u[1], -f[1], 0, r[2], u[2], -f[2], 0, -dot3(r, eye), -dot3(u, eye), dot3(f, eye), 1];
+  const near = V.radius / 50, far = V.dist + V.radius * 4, t = 1 / Math.tan(0.4), a = w / h;
+  const proj = [t / a, 0, 0, 0, 0, t, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0];
+  const U = n => gl.getUniformLocation(V.prog, n);
+  gl.uniformMatrix4fv(U('uMVP'), false, mul4(proj, view));
+  gl.uniform3fv(U('uEye'), eye);
+  // the lights turn with the camera: key from above left, fill from the right
+  const toCam = f.map(x => -x);
+  gl.uniform3fv(U('uKey'), norm3([0, 1, 2].map(k => toCam[k] * 0.75 + u[k] * 0.65 - r[k] * 0.55)));
+  gl.uniform3fv(U('uFill'), norm3([0, 1, 2].map(k => toCam[k] * 0.5 + r[k] * 0.85 - u[k] * 0.15)));
+  const uMode = U('uMode'), uOp = U('uOpacity'), uHasShine = U('uHasShine'), uRefl = U('uRefl'), uHasGlow = U('uHasGlow'), uGlow = U('uGlow'), uBaseGlow = U('uBaseGlow');
+  gl.uniform1i(U('uShine'), 1); gl.uniform1i(U('uGlowTex'), 2);
+  gl.vertexAttrib3f(gl.getAttribLocation(V.prog, 'aTint'), 0.5, 0.5, 0.5); // no hair colour: as it is
+  gl.activeTexture(gl.TEXTURE0); gl.uniform1i(U('uTex'), 0);
+  // solid parts (and the dense middle of strands), then see-through ones over them
+  const uHi = U('uHi'), uPick = U('uPick'), uSkin = U('uSkin');
+  gl.uniform1i(U('uBones'), 3);
+  poseViewer(gl);
+  const pass = (pick) => {
+    V.meshes.forEach((m, mi) => {
+      gl.bindVertexArray(m.vao);
+      const posed = !!(m.sk && m.sk.anim);
+      gl.uniform1i(uSkin, posed ? 1 : 0);
+      if (posed) { gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, m.sk.tex); gl.activeTexture(gl.TEXTURE0); }
+      m.sections.forEach((s, si) => {
+        // parts without a colour texture are effect layers (rim light, eye shine): left out
+        if (s.weapon && !V.weapons) return;
+        const id = mi + ':' + si;
+        if (V.hidden.has(id)) return;
+        const tex = m.plain ? greyTexture(gl) : s.tex && V.textures[s.tex];
+        if (!tex) return;
+        const mode = pick(m.plain ? {} : s);
+        if (mode < 0) return;
+        gl.uniform1i(uHi, id === V.sel || id === V.hover ? 1 : 0);
+        const pid = V.pickIds.indexOf(id) + 1;
+        gl.uniform3f(uPick, (pid & 255) / 255, (pid >> 8 & 255) / 255, 0);
+        gl.uniform1i(uMode, mode); gl.uniform1f(uOp, s.opacity || 1);
+        const shine = !m.plain && s.shine && V.textures[s.shine];
+        gl.uniform1i(uHasShine, shine ? 1 : 0);
+        if (shine) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, shine); gl.uniform3fv(uRefl, s.refl || [0, 0, 0]); gl.activeTexture(gl.TEXTURE0); }
+        const glowTex = !m.plain && s.glow && V.textures[s.glow];
+        gl.uniform1i(uHasGlow, glowTex ? 1 : 0); gl.uniform3fv(uGlow, glowTex ? s.glowColor : [0, 0, 0]); gl.uniform3fv(uBaseGlow, m.plain ? [0, 0, 0] : s.baseGlow || [0, 0, 0]);
+        if (glowTex) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, glowTex); gl.activeTexture(gl.TEXTURE0); }
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.drawElements(gl.TRIANGLES, s.count, gl.UNSIGNED_INT, s.start * 4);
+      });
+    });
+  };
+  V.pass = pass;
+  gl.disable(gl.BLEND); gl.depthMask(true);
+  pass(s => s.cutout ? 1 : s.blend ? -1 : 0);
+  gl.bindVertexArray(null);
+  drawFloor(mul4(proj, view));
+  gl.useProgram(V.prog);
+  gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+  pass(s => s.cutout ? 2 : s.blend ? 3 : -1);
+  gl.depthMask(true); gl.disable(gl.BLEND);
+  gl.bindVertexArray(null);
+  if (V.hasGlow) drawGlow(gl, w, h, pass);
+}
+// the halo around glowing parts: the glow alone at half size, blurred, added over the view
+function drawGlow(gl, w, h, pass) {
+  const bw = Math.max(1, w >> 1), bh = Math.max(1, h >> 1);
+  if (!V.bl || V.bl.w !== bw || V.bl.h !== bh) {
+    const tex = () => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, bw, bh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return t; };
+    const a = tex(), b = tex(), depth = gl.createRenderbuffer();
+    gl.bindRenderbuffer(gl.RENDERBUFFER, depth); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, bw, bh);
+    const fbo = (t, d) => { const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); if (d) gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, d); return f; };
+    V.bl = { w: bw, h: bh, a, b, fa: fbo(a, depth), fb: fbo(b, null) };
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+  if (!V.post) {
+    const sh = (t, src) => { const x = gl.createShader(t); gl.shaderSource(x, src); gl.compileShader(x); return x; };
+    const vs = `#version 300 es
+in vec2 aP; out vec2 vU; void main() { vU = aP * 0.5 + 0.5; gl_Position = vec4(aP, 0.0, 1.0); }`;
+    const prog = fs => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p); return p; };
+    const blur = prog(`#version 300 es
+precision mediump float; in vec2 vU; uniform sampler2D uT; uniform vec2 uDir; out vec4 o;
+void main() { vec3 c = texture(uT, vU).rgb * 0.227;
+  c += (texture(uT, vU + uDir * 1.38).rgb + texture(uT, vU - uDir * 1.38).rgb) * 0.316;
+  c += (texture(uT, vU + uDir * 3.23).rgb + texture(uT, vU - uDir * 3.23).rgb) * 0.070;
+  o = vec4(c, 1.0); }`);
+    const add = prog(`#version 300 es
+precision mediump float; in vec2 vU; uniform sampler2D uT; out vec4 o;
+void main() { vec3 c = texture(uT, vU).rgb * 1.6; o = vec4(c, max(c.r, max(c.g, c.b))); }`);
+    const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+    const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    for (const p of [blur, add]) { const l = gl.getAttribLocation(p, 'aP'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0); }
+    gl.bindVertexArray(null);
+    V.post = { blur, add, vao };
+  }
+  const B = V.bl, P = V.post;
+  // the glow alone, hidden where the model is in front of it
+  gl.bindFramebuffer(gl.FRAMEBUFFER, B.fa); gl.viewport(0, 0, bw, bh);
+  gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.useProgram(V.prog); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+  pass(s => s.cutout ? 5 : !s.blend ? 4 : -1);
+  gl.bindVertexArray(P.vao); gl.disable(gl.DEPTH_TEST); gl.activeTexture(gl.TEXTURE0);
+  const blur = (src, dst, dx, dy) => { gl.bindFramebuffer(gl.FRAMEBUFFER, dst); gl.useProgram(P.blur); gl.bindTexture(gl.TEXTURE_2D, src);
+    gl.uniform1i(gl.getUniformLocation(P.blur, 'uT'), 0); gl.uniform2f(gl.getUniformLocation(P.blur, 'uDir'), dx / bw, dy / bh); gl.drawArrays(gl.TRIANGLES, 0, 3); };
+  for (const k of [1, 2.5]) { blur(B.a, B.fb, k, 0); blur(B.b, B.fa, 0, k); }
+  // added over the view
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h);
+  gl.useProgram(P.add); gl.bindTexture(gl.TEXTURE_2D, B.a); gl.uniform1i(gl.getUniformLocation(P.add, 'uT'), 0);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.bindVertexArray(null); gl.clearColor(0, 0, 0, 0);
+}
+// a soft shadow on the floor under each figure
+function drawFloor(mvp) {
+  const gl = V.gl;
+  if (!V.floor) {
+    const sh = (t, src) => { const x = gl.createShader(t); gl.shaderSource(x, src); gl.compileShader(x); return x; };
+    const p = gl.createProgram();
+    gl.attachShader(p, sh(gl.VERTEX_SHADER, `#version 300 es
+in vec2 aP; uniform mat4 uMVP; uniform vec4 uRect; uniform float uY; out vec2 vL;
+void main() { vL = aP; gl_Position = uMVP * vec4(uRect.x + aP.x * uRect.z, uY, uRect.y + aP.y * uRect.w, 1.0); }`));
+    gl.attachShader(p, sh(gl.FRAGMENT_SHADER, `#version 300 es
+precision mediump float; in vec2 vL; uniform float uStrength; out vec4 o;
+void main() { float d = length(vL); float a = 1.0 - smoothstep(0.15, 1.0, d); o = vec4(0.0, 0.0, 0.0, a * a * uStrength); }`));
+    gl.linkProgram(p);
+    const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+    const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(p, 'aP'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    gl.bindVertexArray(null);
+    V.floor = { p, vao };
+  }
+  const { p, vao } = V.floor;
+  gl.useProgram(p); gl.bindVertexArray(vao);
+  gl.uniformMatrix4fv(gl.getUniformLocation(p, 'uMVP'), false, mvp);
+  gl.uniform1f(gl.getUniformLocation(p, 'uY'), (V.floorY ?? V.lo[1]) + 0.2); // where the feet rest, even when a pose lifts them
+  gl.uniform1f(gl.getUniformLocation(p, 'uStrength'), VIEW_BGS[V.bg]?.shadow ?? 0.5);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+  for (const g of V.groups || []) {
+    const rx = (g[1] - g[0]) * 0.62, rz = Math.max((g[3] - g[2]) * 0.8, rx * 0.55);
+    gl.uniform4f(gl.getUniformLocation(p, 'uRect'), (g[0] + g[1]) / 2, (g[2] + g[3]) / 2, rx, rz);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+  gl.depthMask(true); gl.disable(gl.BLEND); gl.bindVertexArray(null);
+}
+// backgrounds behind the model, and how dark the floor shadow is on each
+const VIEW_BGS = {
+  studio: { name: 'Studio', css: 'radial-gradient(circle at 50% 35%,#1f2a24,#060807)', shadow: 0.55, stops: [[0, '#1f2a24'], [1, '#060807']], at: [0.5, 0.35] },
+  dark: { name: 'Night', css: 'radial-gradient(ellipse at 50% 30%,#2b3140 0%,#14171f 55%,#07080b 100%)', shadow: 0.6, stops: [[0, '#2b3140'], [0.55, '#14171f'], [1, '#07080b']], at: [0.5, 0.3] },
+  light: { name: 'Light', css: 'radial-gradient(ellipse at 50% 30%,#fbfbfa 0%,#e4e5e6 55%,#c3c6c9 100%)', shadow: 0.35, stops: [[0, '#fbfbfa'], [0.55, '#e4e5e6'], [1, '#c3c6c9']], at: [0.5, 0.3] },
+  dusk: { name: 'Dusk', css: 'linear-gradient(180deg,#2a1b3d 0%,#5a2d55 45%,#c0605a 78%,#f0a868 100%)', shadow: 0.45, stops: [[0, '#2a1b3d'], [0.45, '#5a2d55'], [0.78, '#c0605a'], [1, '#f0a868']], linear: true },
+  stage: { name: 'Stage', css: 'radial-gradient(ellipse 45% 70% at 50% 8%,rgba(255,240,215,.35),rgba(0,0,0,0) 70%),radial-gradient(circle at 50% 60%,#232323,#050505)', shadow: 0.6, stops: [[0, '#232323'], [1, '#050505']], at: [0.5, 0.6], spot: true },
+};
+// the background drawn into a picture (the same gradients as the page's)
+function paintBg(ctx, w, h) {
+  const b = VIEW_BGS[V.bg] || VIEW_BGS.studio;
+  const g = b.linear ? ctx.createLinearGradient(0, 0, 0, h)
+    : ctx.createRadialGradient(b.at[0] * w, b.at[1] * h, 0, b.at[0] * w, b.at[1] * h, Math.hypot(Math.max(b.at[0], 1 - b.at[0]) * w, Math.max(b.at[1], 1 - b.at[1]) * h));
+  for (const [o, c] of b.stops) g.addColorStop(o, c);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  if (b.spot) {
+    ctx.save(); ctx.translate(w / 2, 0.08 * h); ctx.scale(0.45 * w / (0.7 * h), 1);
+    const s = ctx.createRadialGradient(0, 0, 0, 0, 0, 0.7 * h * 0.7);
+    s.addColorStop(0, 'rgba(255,240,215,.35)'); s.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = s; ctx.fillRect(-w, -h, 3 * w, 3 * h); ctx.restore();
+  }
+}
+function setViewerBg(k) {
+  if (!VIEW_BGS[k]) k = 'studio';
+  V.bg = k;
+  document.querySelector('.vstage').style.background = VIEW_BGS[k].css;
+  for (const b of document.querySelectorAll('#vBgs button')) b.setAttribute('aria-pressed', b.dataset.bg === k);
+  try { localStorage.setItem('rsc.viewerBg', k); } catch (e) {}
+  drawViewer();
+}
+{
+  const box = $('vBgs');
+  box.innerHTML = Object.entries(VIEW_BGS).map(([k, b]) => `<button class="vbg" data-bg="${k}" aria-pressed="false" title="${b.name} background" aria-label="${b.name} background" style="background:${b.css}"></button>`).join('');
+  box.onclick = e => { const b = e.target.closest('[data-bg]'); if (b) setViewerBg(b.dataset.bg); };
+  let saved = 'studio';
+  try { saved = localStorage.getItem('rsc.viewerBg') || 'studio'; } catch (e) {}
+  setViewerBg(saved);
+}
+const sub3 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm3 = a => { const l = Math.hypot(...a) || 1; return a.map(x => x / l); };
+function mul4(a, b) { const o = new Array(16).fill(0); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; }
+// moves the point the camera looks at: up and down (world), and sideways (screen)
+function panViewer(dx, dy) {
+  const { r } = viewerCamera(), half = (V.hi[1] - V.lo[1]) / 2 || 100;
+  for (let k = 0; k < 3; k++) V.pan[k] += r[k] * dx;
+  V.pan[1] = Math.max(-half, Math.min(half, V.pan[1] + dy));
+  syncHeight(); drawViewer();
+}
+// ---- parts list: each part, where it comes from, shown or hidden ----
+$('vPartsBtn').onclick = () => { const p = $('vParts'); p.hidden = !p.hidden; $('vPartsBtn').setAttribute('aria-expanded', !p.hidden); };
+function partSource(m, s) {
+  // the most telling source: a mod's texture, then its material, then its model
+  const from = s.texFrom || s.matFrom || m.from;
+  const what = s.texFrom ? 'colours' : s.matFrom ? 'material' : m.from ? 'model' : '';
+  return { from, what };
+}
+function buildPartList() {
+  V.pickIds = [];
+  const figs = new Map();
+  V.meshes.forEach((m, mi) => m.sections.forEach((s, si) => {
+    if (!s.tex && !m.plain) return; // effect layers: not drawn
+    const id = mi + ':' + si; V.pickIds.push(id);
+    const key = m.body || m.name; if (!figs.has(key)) figs.set(key, []);
+    figs.get(key).push({ m, s, id });
+  }));
+  const label = (k, i) => figs.size > 1 ? `<div class="vfig">${esc(k.replace(/^\d+_?/, '') || 'Figure ' + (i + 1))}</div>` : '';
+  $('vPartList').innerHTML = [...figs].map(([k, rows], i) => label(k, i) + rows.map(({ m, s, id }) => {
+    const src = partSource(m, s);
+    const more = ['Model: ' + (m.from || 'game'), 'Material: ' + (s.matFrom || (m.from ? m.from : 'game')), 'Colours: ' + (s.texFrom || (s.matFrom || m.from ? 'from the material' : 'game'))].join(' · ');
+    return `<label class="vpart${V.sel === id ? ' sel' : ''}" data-part="${id}"><input type="checkbox" ${V.hidden.has(id) ? '' : 'checked'} aria-label="Show ${esc(s.part || 'part')}">
+      <span class="nm">${esc(s.part || 'Part')}${s.weapon ? ' <span class="sub">(weapon)</span>' : ''}</span>
+      <span class="src${src.from ? ' mod' : ''}">${src.from ? esc(src.from) + ' (' + src.what + ')' : 'Game'}</span>
+      <span class="more">${esc(more)}</span></label>`;
+  }).join('')).join('') || '<p class="sub" style="padding:8px">No parts.</p>';
+}
+$('vPartList').addEventListener('change', e => { const r = e.target.closest('[data-part]'); if (!r) return; const id = r.dataset.part; if (e.target.checked) V.hidden.delete(id); else V.hidden.add(id); drawViewer(); });
+$('vPartList').addEventListener('click', e => { const r = e.target.closest('[data-part]'); if (!r || e.target.matches('input')) return; e.preventDefault(); selectPart(V.sel === r.dataset.part ? null : r.dataset.part); });
+$('vPartList').addEventListener('mouseover', e => { const r = e.target.closest('[data-part]'); const id = r ? r.dataset.part : null; if (id !== V.hover) { V.hover = id; drawViewer(); } });
+$('vPartList').addEventListener('mouseleave', () => { if (V.hover) { V.hover = null; drawViewer(); } });
+function selectPart(id) {
+  V.sel = id;
+  for (const r of document.querySelectorAll('#vPartList [data-part]')) r.classList.toggle('sel', r.dataset.part === id);
+  const r = id && document.querySelector(`#vPartList [data-part="${id}"]`);
+  if (r) r.scrollIntoView({ block: 'nearest' });
+  drawViewer();
+}
+// which part is under the pointer: every part drawn in its own colour, off screen
+function pickAt(x, y) {
+  const gl = V.gl, cv = $('vCanvas');
+  if (!gl || !V.pass || !V.meshes.length) return null;
+  const w = cv.width, h = cv.height;
+  if (!V.pk || V.pk.w !== w || V.pk.h !== h) {
+    const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    const d = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, d); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
+    const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, d);
+    V.pk = { w, h, f };
+  }
+  drawViewer(); // sets the camera
+  gl.bindFramebuffer(gl.FRAMEBUFFER, V.pk.f); gl.viewport(0, 0, w, h);
+  gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.useProgram(V.prog); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true);
+  V.pass(s => s.cutout ? 7 : 6);
+  const px = new Uint8Array(4), r = cv.getBoundingClientRect();
+  gl.readPixels(Math.round((x - r.left) * w / r.width), Math.round(h - (y - r.top) * h / r.height), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindVertexArray(null);
+  const pid = px[0] + (px[1] << 8);
+  drawViewer();
+  return pid > 0 ? V.pickIds[pid - 1] || null : null;
+}
+{
+  const cv = $('vCanvas'); let drag = null;
+  cv.addEventListener('contextmenu', e => e.preventDefault());
+  cv.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, pan: e.button === 2 || e.button === 1 || e.shiftKey }; cv.setPointerCapture(e.pointerId); cv.focus(); });
+  cv.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
+    if (drag.pan) { const k = V.dist / (cv.clientHeight || 600) * 0.85; panViewer(-dx * k, dy * k); return; }
+    V.yaw -= dx * 0.01; V.pitch = Math.max(-1.4, Math.min(1.4, V.pitch + dy * 0.01)); drawViewer();
+  });
+  cv.addEventListener('pointerup', e => {
+    // a click (not a drag) picks the part under it
+    if (drag && !drag.pan && Math.abs(e.clientX - drag.x0) + Math.abs(e.clientY - drag.y0) < 4) {
+      const id = pickAt(e.clientX, e.clientY);
+      if (id) { $('vParts').hidden = false; $('vPartsBtn').setAttribute('aria-expanded', 'true'); }
+      selectPart(id);
+    }
+    drag = null;
+  });
+  cv.addEventListener('wheel', e => { e.preventDefault(); V.dist = Math.max(V.radius * 0.15, Math.min(V.radius * 8, V.dist * Math.exp(e.deltaY * 0.001))); drawViewer(); }, { passive: false });
+  cv.addEventListener('dblclick', () => { resetView(); drawViewer(); });
+  cv.addEventListener('keydown', e => {
+    const step = (V.hi[1] - V.lo[1]) * 0.04;
+    if (e.key === 'ArrowUp' || e.key === 'w') { e.preventDefault(); panViewer(0, step); }
+    else if (e.key === 'ArrowDown' || e.key === 's') { e.preventDefault(); panViewer(0, -step); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); V.yaw += 0.08; drawViewer(); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); V.yaw -= 0.08; drawViewer(); }
+  });
+  $('vHeight').addEventListener('input', () => { const span = (V.hi[1] - V.lo[1]) || 1; V.pan[1] = (($('vHeight').value - 500) / 1000) * span; drawViewer(); });
+  new ResizeObserver(() => drawViewer()).observe(cv);
+}
+// framing: the whole model, or one figure's upper body or face (pressed again: the next figure)
+function frameViewer(kind) {
+  const gs = V.groups || [];
+  V.spin = false; $('vSpin').setAttribute('aria-pressed', 'false');
+  if (kind === 'full' || !gs.length) { V.lastFrame = ''; resetView(); drawViewer(); return; }
+  if (V.lastFrame === kind && gs.length > 1) V.focus = (V.focus + 1) % gs.length;
+  V.lastFrame = kind;
+  const g = gs[V.focus % gs.length], hgt = g[5] - g[4];
+  const y = (kind === 'face' ? g[5] - hgt * 0.075 : g[5] - hgt * 0.27) + headLift(g.body);
+  V.dist = kind === 'face' ? hgt * 0.42 : hgt * 1.0;
+  V.pan = [(g[0] + g[1]) / 2 - V.center[0], y - V.center[1], (g[2] + g[3]) / 2 - V.center[2]];
+  V.yaw = 0; V.pitch = 0.02; syncHeight(); drawViewer();
+}
+document.querySelector('.vtools').addEventListener('click', e => { const b = e.target.closest('[data-frame]'); if (b) frameViewer(b.dataset.frame); });
+// one loop for turning and animating, while either is on and the viewer is open
+function viewerTick(t) {
+  if (!(V.spin || V.playing) || !$('viewerBg').classList.contains('on')) { V.ticking = false; V.tickT = null; return; }
+  const dt = V.tickT != null ? Math.min(50, t - V.tickT) : 0;
+  V.tickT = t;
+  if (V.spin) V.yaw -= dt * 0.0006;
+  if (V.playing) V.animT += dt / 1000;
+  drawViewer(); requestAnimationFrame(viewerTick);
+}
+function kickViewer() { if (!V.ticking && (V.spin || V.playing)) { V.ticking = true; V.tickT = null; requestAnimationFrame(viewerTick); } }
+$('vSpin').onclick = () => { V.spin = !V.spin; $('vSpin').setAttribute('aria-pressed', V.spin); kickViewer(); };
+$('vAnim').onclick = () => { V.playing = !V.playing; $('vAnim').setAttribute('aria-pressed', V.playing); kickViewer(); drawViewer(); };
+$('vCanvas').addEventListener('pointerdown', () => { if (V.spin) { V.spin = false; $('vSpin').setAttribute('aria-pressed', 'false'); } });
+// pictures: the view as it is, with its background or see-through, into Pictures
+$('vShot').onclick = () => { const m = $('vShotMenu'); m.hidden = !m.hidden; $('vShot').setAttribute('aria-expanded', !m.hidden); };
+$('vShotMenu').onclick = async e => {
+  const b = e.target.closest('[data-shot]'); if (!b) return;
+  $('vShotMenu').hidden = true; $('vShot').setAttribute('aria-expanded', 'false');
+  if (b.dataset.shot === 'open') { api('/api/open?what=shots'); return; }
+  if (!V.meshes.length) return;
+  drawViewer();
+  const gc = $('vCanvas'); let out = gc;
+  if (b.dataset.shot === 'bg') { out = document.createElement('canvas'); out.width = gc.width; out.height = gc.height; const x = out.getContext('2d'); paintBg(x, out.width, out.height); x.drawImage(gc, 0, 0); }
+  const png = out.toDataURL('image/png');
+  try { const r = await api('/api/preview/shot', { name: $('vTitle').textContent.replace(' · 3D view', ''), png }); toast('Saved to Pictures › Rivals Skin Changer'); }
+  catch (err) { toast(err.message, true); }
+};
+
+// ---- swaps view ----
+function swapRow(s) {
+  const st = !s.builtAt ? ['Failed', 'b-bad'] : s.stale === 'missing' ? ['Files missing · Rebuild', 'b-bad'] : s.stale === 'format' ? ['Rebuild: won\'t load', 'b-bad'] : s.stale === 'game' ? ['Rebuild: game updated', 'b-warn'] : s.stale === 'app' ? ['Rebuild: MVP update', 'b-warn'] : s.stale === 'mods' ? ['Rebuild: mods changed', 'b-warn'] : s.enabled ? ['On', 'b-ok'] : ['Off', 'b-off'];
+  const emote = s.kind === 'emote' || s.kind === 'mvp';
+  const what = s.fit === 'anim' ? (s.kind === 'mvp' ? 'MVP' : 'Emote') + ' · animation\'s build' : s.kind === 'mvp' ? 'MVP' : emote ? 'Emote' : [s.parts.model && 'Model', s.parts.fx && 'FX', s.parts.anims && 'Anims', s.parts.sounds && 'Sounds & voice', !s.parts.noShow && 'Lobby look'].filter(Boolean).join(' · ');
+  const eh = s.hero || s.dst.slice(0, 4);
+  const nm = s.kind === 'mvp' ? mvpName : emote ? emoteName : skinName, hero = emote ? (EMOTES && EMOTES.heroNames[eh]) || (MVPS && MVPS.heroNames[eh]) || heroName(eh + '001') : heroName(s.src);
+  const its = !emote && skinMVPs(s.src);
+  return `<div class="lrow sw-row">
+      <div><div style="font-weight:600">${esc(nm(s.src))} <span class="mute">on</span> ${esc(nm(s.dst))}</div><div class="sub">${esc(hero)} · ${s.src} → ${s.dst}${(s.chained || []).length ? ' · with ' + esc(s.chained.join(', ')) : ''}${its && its.length ? ` · Its MVP: <button class="lnk" data-mvpgo="${s.src}">${esc(its.map(mvpName).join(', '))}</button>` : ''}</div></div>
+      <span class="sub">${what}</span>
+      <span><span class="badge ${st[1]}">${st[0]}</span>${heldFor(s.id) ? ' <span class="badge b-warn" title="A change to it waits until you close the game">Waiting</span>' : ''}</span>
+      <span class="sub">${esc(s.report || '')}</span>
+      <div class="acts-r"><button class="switch" role="switch" aria-checked="${!!s.enabled}" aria-label="Swap on" data-tog="${s.id}"${!s.builtAt ? ' disabled' : ''}></button>
+        <button class="btn sm" data-rb="${s.id}">Rebuild</button><button class="btn sm danger" data-del="${s.id}">Delete</button></div></div>`;
+}
+function renderSwaps() {
+  const skins = S.swaps.filter(s => s.kind !== 'emote' && s.kind !== 'mvp'), emotes = S.swaps.filter(s => s.kind === 'emote'), mvps = S.swaps.filter(s => s.kind === 'mvp');
+  $('mvpCount').textContent = mvps.length ? mvps.length + ' MVP swap' + (mvps.length > 1 ? 's' : '') : '';
+  $('mvpList').innerHTML = mvps.map(swapRow).join('');
+  $('mvpList').hidden = !mvps.length;
+  $('swapCount').textContent = skins.length ? skins.length + ' swap' + (skins.length > 1 ? 's' : '') : '';
+  $('emoteCount').textContent = emotes.length ? emotes.length + ' emote swap' + (emotes.length > 1 ? 's' : '') : '';
+  $('emoteList').innerHTML = emotes.map(swapRow).join('');
+  $('emoteList').hidden = !emotes.length;
+  $('swapList').innerHTML = skins.length ? skins.map(swapRow).join('') : `<div class="empty">No swaps yet. Pick a skin on the Skins tab and press Build swap.</div>`;
+  if (EMOTES) emoteNote();
+  if (MVPS) { mvpNote(); mvpSuggest(); }
+}
+$('swapList').onclick = $('emoteList').onclick = $('mvpList').onclick = run(async e => {
+  const go = e.target.closest('[data-mvpgo]');
+  if (go) { show('emotes'); requestAnimationFrame(() => $('vSuggest').scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'center' })); return; }
+  const t = e.target.closest('[data-tog],[data-rb],[data-del]'); if (!t) return;
+  // emote and MVP swaps share their tables: the others' mods carry this one's change, so update them
+  const shared = id => { const x = S.swaps.find(o => o.id === id); return x && (x.kind === 'emote' || x.kind === 'mvp') ? (x.kind === 'mvp' ? 'the MVP table' : 'the same emote tables') : ''; };
+  if (t.dataset.tog) { const sh = shared(t.dataset.tog); S = await api('/api/swaps/toggle', { id: t.dataset.tog, on: t.getAttribute('aria-checked') !== 'true' }); await loadMods(false); refreshAll(); if (sh) await rebuildAffected(sh); }
+  if (t.dataset.rb) await rebuild([t.dataset.rb]);
+  if (t.dataset.del) { const s = S.swaps.find(x => x.id === t.dataset.del); const nm = s.kind === 'mvp' ? mvpName : s.kind === 'emote' ? emoteName : skinName; if (await confirmBox('Delete this swap?', `${nm(s.src)} on ${nm(s.dst)} will be removed from the game. You can build it again any time.`, 'Delete swap')) { const sh = shared(s.id); S = await api('/api/swaps/delete', { id: s.id }); await loadMods(false); refreshAll(); if (sh) await rebuildAffected(sh); } }
+});
+async function rebuild(ids) { await api('/api/swaps/rebuild', { ids }); openJob(ids.length > 1 ? `Rebuilding ${ids.length} swaps` : ids.length ? 'Rebuilding swap' : 'Rebuilding all swaps'); }
+// after a swap or mod is added, turned on or off, or deleted, the app brings whatever
+// depends on it up to date by itself (a task it starts on its own): show that task
+async function rebuildAffected() { followJob(S.job); }
+function followJob(j) { if (j && j.running && j.seq !== jobSeq) { jobSeq = j.seq; openJob(j.title); } }
+$('rebuildAll').onclick = run(() => rebuild([]));
+
+// ---- mods view ----
+async function loadMods(list) { const r = await api('/api/mods' + (list ? '?list=1' : '')); MODS = (r.mods || []).map(m => ({ ...m, skins: m.skins || [], conflicts: m.conflicts || [], galactaFor: m.galactaFor || [] })); $('disDir').textContent = r.disabledDir || ''; }
+// the Mods tab's filters: words, hero, kind (swap, or what it changes) and on/off/problems
+const MF = { q: '', hero: '', kind: '', state: '' };
+const modHeroes = m => [...new Set([...(m.skins || []), ...(m.soundSkins || []), ...(m.galactaFor || [])].map(id => id.slice(0, 4)))];
+const modKinds = m => [m.isSwap ? (m.swapKind === 'emote' ? 'emoteSwap' : m.swapKind === 'mvp' ? 'mvpSwap' : 'skinSwap') : m.kind === 'galacta' ? 'galacta' : 'mod', ...(m.what || []), ...(m.sound ? [m.soundVoice ? 'Voice lines' : 'Sounds'] : [])];
+// what the check against the game version found (the app updates what moved by itself)
+function checkBadges(m, byKey) {
+  const c = m.check, base = p => p.split('/').pop(), out = [];
+  const files = (n, w) => `${n} file${n > 1 ? 's' : ''}${w ? ' ' + w : ''}`;
+  if (c && c.err) out.push(`<span class="badge b-warn" title="${esc(c.err)}">Couldn't check</span>`);
+  else if (c && (c.lost || []).length) out.push(`<span class="badge b-bad" title="The game no longer has ${files(c.lost.length)} it uses or replaces (${esc(c.lost.slice(0, 4).map(base).join(', '))}), and no new place for ${c.lost.length > 1 ? 'them' : 'it'} could be found. Look for an updated version of the mod.">Needs a new version</span>`);
+  else if (c && c.from) out.push(`<span class="badge b-ok" title="Made by the app from ${esc((byKey[c.from] || {}).name || c.from)} after the game update moved ${files(Object.keys(c.moves || {}).length)} it replaces: ${esc(Object.entries(c.moves || {}).map(([a, b]) => base(a) + ' → ' + base(b)).join(', '))}${(c.notes || []).length ? '. Note: ' + esc(c.notes.join('; ')) : ''}">Updated for the game update</span>`);
+  else if (c && c.updated) out.push(`<span class="badge b-info" title="The game update moved ${files(Object.keys(c.moves || {}).length)} it replaces, so the app made an updated copy (${esc((byKey[c.updated] || {}).name || c.updated)}) and turned this one off.">Replaced by its updated copy</span>`);
+  else if (c && c.covered) out.push(`<span class="badge b-info" title="The game update moved the files it replaces. ${esc(c.covered)} already replaces them at their new place, so this one isn't needed for them any more.">Covered by another mod</span>`);
+  else if (m.patchCount) out.push(`<span class="badge b-tag" title="The last game update changed ${files(m.patchCount)} this mod replaces (${esc((m.patchSample || []).map(base).join(', '))}${m.patchCount > (m.patchSample || []).length ? '…' : ''}). ${c ? 'Everything it replaces and uses is still where the game looks for it, and it loads.' : !m.enabled ? 'It\'s off: it gets checked against the new version when you turn it on.' : 'It gets checked against the new version once the game is closed.'}">Changed by the update${c ? ' · still loads' : ''}</span>`);
+  return out;
+}
+// what the skeleton check found
+function skelBadges(m) {
+  const base = p => p.split('/').pop(), list = i => esc(i.bones.join(', ')) + (i.count > i.bones.length ? ` and ${i.count - i.bones.length} more` : '');
+  return ((m.check && m.check.skel) || []).map(i => i.kind === 'old skeleton'
+    ? `<span class="badge b-warn" title="Its skeleton (${esc(base(i.pkg))}) is older than the game's: it lacks ${i.count} bone(s) the game's has now (${list(i)}). Animations that move those bones leave those parts still. Look for an updated version of the mod.">Old skeleton</span>`
+    : `<span class="badge b-warn" title="Its model ${esc(base(i.pkg))} uses ${i.count} bone(s) that ${esc(base(i.skel))} doesn't have (${list(i)}): those parts won't move with the animations.">Bones the game doesn't have</span>`);
+}
+// what Nexus says about the mod's page; a click opens it
+function nexusBadges(m) {
+  const n = m.nexus;
+  if (!n) return [];
+  const when = n.updated ? new Date(n.updated * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '';
+  if (n.status === 'removed' || n.status === 'hidden') return [`<span class="badge b-tag link" data-nexus="${esc(m.key)}" title="The mod's Nexus page is ${n.status === 'removed' ? 'gone' : 'hidden'}: no updates will come from there.">Off Nexus</span>`];
+  if (n.update) return [`<span class="badge b-warn link" data-nexus="${esc(m.key)}" title="You have ${esc(n.installed)}; Nexus has ${esc(n.latest)}${when ? ' (updated ' + when + ')' : ''}. Click to open its page.">Update on Nexus: ${esc(n.latest)}</span>`];
+  if (n.newer) return [`<span class="badge b-warn link" data-nexus="${esc(m.key)}" title="Its Nexus page was updated${when ? ' on ' + when : ''}, after you installed it (version ${esc(n.latest || '?')}). Click to open its page.">Updated on Nexus</span>`];
+  return [];
+}
+const modBad = m => m.enabled && ((m.conflicts || []).length || m.load || m.encrypted || m.soundHeavy || (m.check && ((m.check.lost || []).length || m.check.err)) || (m.sound && !galactaReady()));
+function modMatch(m) {
+  if (MF.hero && !modHeroes(m).includes(MF.hero)) return false;
+  if (MF.kind && !modKinds(m).includes(MF.kind)) return false;
+  if (MF.state === 'on' && !(m.enabled && !m.galactaOff) || MF.state === 'off' && m.enabled && !m.galactaOff || MF.state === 'bad' && !modBad(m) || MF.state === 'patch' && !(m.check && ((m.check.lost || []).length || (m.check.skel || []).length))) return false;
+    if (MF.state === 'nexus' && !(m.nexus && (m.nexus.update || m.nexus.newer))) return false;
+  if (MF.q) {
+    const words = [m.name, m.stem, m.notes, ...(m.skins || []).map(id => skinName(id) + ' ' + heroName(id) + ' ' + id), ...modKinds(m)].join(' ').toLowerCase();
+    if (!MF.q.toLowerCase().split(/\s+/).every(w => words.includes(w))) return false;
+  }
+  return true;
+}
+function fillModFilters() {
+  const hs = [...new Set(MODS.flatMap(modHeroes))].sort((a, b) => (heroName(a + '001') || a).localeCompare(heroName(b + '001') || b));
+  $('mHero').innerHTML = '<option value="">All heroes</option>' + hs.map(h => `<option value="${h}"${h === MF.hero ? ' selected' : ''}>${esc(heroName(h + '001') || h)}</option>`).join('');
+  const has = new Set(MODS.flatMap(modKinds));
+  const kinds = [['skinSwap', 'Skin swaps'], ['emoteSwap', 'Emote swaps'], ['mvpSwap', 'MVP swaps'], ['mod', 'Downloaded mods'], ...modWhatOrder.map(w => [w, w])].filter(([k]) => has.has(k) || k === MF.kind);
+  $('mKind').innerHTML = '<option value="">All kinds</option>' + kinds.map(([k, l]) => `<option value="${k}"${k === MF.kind ? ' selected' : ''}>${esc(l)}</option>`).join('');
+  $('mState').value = MF.state;
+}
+const modWhatOrder = ['Model', 'Textures', 'Physics', 'Animations', 'Emote', 'Effects', 'Sounds', 'Voice lines', 'UI', 'Map'];
+for (const [id, k] of [['mHero', 'hero'], ['mKind', 'kind'], ['mState', 'state']]) $(id).onchange = () => { MF[k] = $(id).value; renderMods(); };
+$('mQ').oninput = () => { MF.q = $('mQ').value.trim(); renderMods(); };
+$('mClear').onclick = () => { MF.q = MF.hero = MF.kind = MF.state = ''; $('mQ').value = ''; renderMods(); };
+function renderMods() {
+  const on = MODS.filter(m => m.enabled && !m.galactaOff).length;
+  fillModFilters();
+  const shown = MODS.filter(modMatch), filtered = MF.q || MF.hero || MF.kind || MF.state;
+  $('mClear').hidden = !filtered;
+  $('modCount').textContent = !MODS.length ? '' : filtered ? `showing ${shown.length} of ${MODS.length}` : `${on} on · ${MODS.length - on} off`;
+  const fixable = MODS.filter(m => m.load === 'fix' && !m.galactaOff && !m.isSwap).length;
+  $('fixAll').hidden = !fixable; $('fixAll').textContent = `Fix ${fixable} mod${fixable > 1 ? 's' : ''}`;
+  const byKey = Object.fromEntries(MODS.map(m => [m.key, m]));
+  $('modList').innerHTML = !MODS.length ? `<div class="empty">No mods installed yet. Drop one above or build a swap.</div>` : !shown.length ? `<div class="empty">No mods match these filters.</div>` : shown.map(m => {
+    const skins = (m.skins || []).map(id => skinName(id) + ' (' + heroName(id) + ')');
+    const gal = (m.galactaFor || []).map(id => skinName(id) + ' (' + heroName(id) + ')');
+    const sk = m.kind === 'galacta' ? '<span class="dim">mod loader + in-game menu</span>' : gal.length ? 'In Galacta\'s menu for ' + esc(gal.join(', ')) : m.sound ? (skins.length ? esc(skins.join(', ')) : '<span class="dim">no skins</span>') : m.format === 'old' ? '<span class="dim">unknown (old format)</span>' : !m.listed ? '<span class="dim">checking…</span>' : skins.length ? esc(skins.slice(0, 3).join(', ') + (skins.length > 3 ? ` +${skins.length - 3}` : '')) : '<span class="dim">no skins</span>';
+    const badges = [];
+    // what kind of mod it is, then what it changes
+    if (m.isSwap) badges.push(m.swapKind === 'emote' ? '<span class="badge b-ok" title="An emote swap built here (Emotes tab)">Emote swap</span>'
+      : m.swapKind === 'mvp' ? '<span class="badge b-ok" title="An MVP swap built here (Emotes tab)">MVP swap</span>'
+      : '<span class="badge b-ok" title="A skin swap built here (Swaps tab)">Skin swap</span>');
+    const what = m.isSwap || m.kind === 'galacta' ? [] : (m.what || []).filter(w => !(m.sound && (w === 'Sounds' || w === 'Voice lines')));
+    const tip = { Model: 'Changes models (meshes)', Textures: 'Changes textures or materials', Physics: 'Changes physics (hair, cloth, body movement)', Animations: 'Changes animations', Emote: 'Changes emotes', Effects: 'Changes visual effects', Sounds: 'Changes sounds', 'Voice lines': 'Changes voice lines', UI: 'Changes menus, icons or portraits', Map: 'Changes a map' };
+    for (const w of what) badges.push(`<span class="badge b-tag" title="${tip[w] || ''}">${w}</span>`);
+    if (m.sound) {
+      badges.push(`<span class="badge b-info" title="A sound mod. The game loads these only with Project Galacta\'s loader in the mods folder.">${m.soundVoice ? 'Voice lines' : 'Sounds'}</span>`);
+      badges.push(galactaReady() ? '<span class="badge b-info" title="Sound mods play through Project Galacta\'s mod loader, which is installed and on.">Uses Galacta</span>'
+        : `<button class="badge b-warn" data-gal="${esc(m.key)}" title="Sound mods only play through Project Galacta's mod loader. Click to get it.">Needs Galacta</button>`);
+      if (m.soundHeavy) badges.push(`<button class="badge b-bad" data-sound="${esc(m.key)}" title="Its sound bank holds every sound whole, so the game loads it all at once and stutters. Click to repack it the way the game packs its own sounds: same audio, no stalls.">Causes lag · Fix</button>`);
+    } else if (m.format === 'old') badges.push('<span class="badge b-warn" title="Made before the April 2025 update; probably won\'t load">Old format</span>');
+    if (m.kind === 'galacta') badges.push('<span class="badge b-info" title="Project Galacta\'s mod loader and in-game skin menu">Galacta</span>');
+    if (m.kind === 'galactaSkin') badges.push('<span class="badge b-info" title="Converted by Project Galacta. Pick it in Galacta\'s menu in game.">Galacta skin</span>');
+    if (m.galactaOff) badges.push(`<button class="badge b-info" data-fix="${esc(m.key)}" title="Project Galacta's Convert tab turned this copy off and made a converted copy in GalactaConverted (pick that one in Galacta's menu in game). Click to turn this original copy back on as well.">Off (Galacta)</button>`);
+    else if (m.load === 'fix') badges.push(`<button class="badge b-bad" data-fix="${esc(m.key)}" title="Its .pak is the kind the game skips since the September 2026 update, so it shows the normal skin. Click to fix it (only the small .pak is rewritten).">Won't load · Fix</button>`);
+    else if (m.load === 'repack') badges.push('<span class="badge b-bad" title="Its .pak is the kind the game skips, and it has files inside, so it can\'t be fixed here. Repack it with Repak Rivals or get an updated version.">Won\'t load</span>');
+    if (m.encrypted) badges.push('<span class="badge b-warn" title="Encrypted mod. Since Season 11 the game\'s anti-cheat reports encrypted mods. Repak Rivals can decrypt it (right-click it, Decrypt mod).">Encrypted</span>');
+    badges.push(...checkBadges(m, byKey));
+    badges.push(...skelBadges(m));
+    badges.push(...nexusBadges(m));
+    if (heldFor(m.key)) badges.push('<span class="badge b-warn" title="A change to it waits until you close the game">Waiting</span>');
+    if (m.enabled && (m.conflicts || []).length) badges.push(`<span class="badge b-bad" title="Also changed by: ${esc(m.conflicts.map(k => (byKey[k] || {}).name || k).join(', '))}">Conflict ×${m.conflicts.length}</span>`);
+    return `<div class="lrow mod-row">
+      <button class="switch" role="switch" aria-checked="${m.enabled && !m.galactaOff}" aria-label="${esc(m.name)} on" ${m.galactaOff ? 'data-fix' : 'data-tog'}="${esc(m.key)}"></button>
+      <div><div style="font-weight:600">${esc(m.name)}</div><div class="sub">${esc(m.stem)}${m.notes ? ' · ' + esc(m.notes) : ''}</div></div>
+      <span class="sub" style="font-size:13px">${sk}</span>
+      <span class="row" style="gap:4px">${badges.join('')}</span>
+      <span class="sub">${fmtSize(m.size)}</span>
+      <div class="acts-r"><button class="btn sm" data-edit="${esc(m.key)}">Edit</button><button class="btn sm danger" data-del="${esc(m.key)}">Delete</button></div></div>`;
+  }).join('');
+}
+$('modList').onclick = run(async e => {
+  const t = e.target.closest('[data-tog],[data-edit],[data-del],[data-fix],[data-sound],[data-gal],[data-nexus]'); if (!t) return;
+  const m = MODS.find(x => x.key === (t.dataset.tog || t.dataset.edit || t.dataset.del || t.dataset.fix || t.dataset.sound || t.dataset.gal || t.dataset.nexus));
+  if (t.dataset.gal) { await galactaBox(`${m.name} is a sound mod.`); return; }
+  if (t.dataset.sound) {
+    toast('Repacking ' + m.name + '…');
+    const r = await api('/api/mods/sound', { key: m.key }); toast(r.message, false, 9000);
+  }
+  if (t.dataset.fix) {
+    if (m.isSwap) { const sw = S.swaps.find(x => x.modStem === m.key); if (sw) { await rebuild([sw.id]); return; } }
+    if (m.galactaOff && !await confirmBox('Turn the original back on?', `Project Galacta converted ${m.name} and turned this copy off. Turning it back on makes the game load both: this one changes the skin directly, the converted one is still in Galacta's menu.`, 'Turn on')) return;
+    await api('/api/mods/repair', { key: m.key }); toast('Fixed ' + m.name);
+  }
+  if (t.dataset.nexus) { api('/api/link?u=' + encodeURIComponent(m.nexus.url)); return; }
+  if (t.dataset.tog) { await api('/api/mods/toggle', { key: m.key, on: !m.enabled }); }
+  if (t.dataset.del) { if (!await confirmBox('Delete this mod?', `${m.name} (${m.stem}) will be deleted from your PC. This can't be undone. To keep it, turn it off instead.`, 'Delete for good')) return; await api('/api/mods/delete', { key: m.key }); }
+  if (t.dataset.edit) {
+    const nx = m.nexus, from = nx && { install: 'from the download you installed it from', downloads: 'found in your Downloads folder', you: 'added by you' }[nx.from];
+    const r = await formBox('Edit mod', `<label class="lbl">Name<input class="inp" id="fName" value="${esc(m.name)}"></label><label class="lbl">Notes<textarea class="inp" id="fNotes" rows="3" style="height:auto;padding:8px 10px">${esc(m.notes)}</textarea></label>`
+      + (m.isSwap ? '' : `<label class="lbl">Nexus Mods page<input class="inp" id="fNexus" spellcheck="false" placeholder="https://www.nexusmods.com/marvelrivals/mods/…" value="${nx ? esc(nx.url) : ''}"></label><p class="sub" style="margin:-6px 0 0">${nx ? `Mod ${nx.id}${nx.installed ? ', version ' + esc(nx.installed) + ' installed' : ''}${from ? ' (' + from + ')' : ''}. ` : ''}${S.nexus && S.nexus.hasKey ? 'The app checks it for new versions once a day.' : 'The app checks it for new versions once you\'ve added your Nexus API key in Settings.'}</p>`),
+      'Save', () => ({ name: $('fName').value, notes: $('fNotes').value, ...(m.isSwap ? {} : { nexus: $('fNexus').value }) }));
+    if (!r) return; await api('/api/mods/meta', { key: m.key, ...r });
+  }
+  await loadMods(!!t.dataset.tog); S = await api('/api/status'); refreshAll();
+  if (t.dataset.tog && m.sound && !m.enabled && !galactaReady()) await galactaBox(`${m.name} is a sound mod.`);
+  const msw = S.swaps.find(x => x.modStem === m.key), sh = msw && (msw.kind === 'emote' || msw.kind === 'mvp');
+  if ((t.dataset.tog || t.dataset.del) && (!m.isSwap || sh)) await rebuildAffected(sh ? (msw.kind === 'mvp' ? 'the MVP table' : 'the same emote tables') : m.name);
+});
+$('openMods').onclick = () => api('/api/open?what=mods');
+$('fixAll').onclick = run(async () => { const r = await api('/api/mods/repair', { all: true }); toast(`Fixed ${r.fixed} mod(s)` + (r.failed ? `, ${r.failed} couldn't be fixed` : '')); await loadMods(false); S = await api('/api/status'); refreshAll(); });
+$('checkMods').onclick = run(async () => { await api('/api/mods/check', {}); S = await api('/api/status'); followJob(S.job); });
+$('removeAll').onclick = run(async () => {
+  if (!await confirmBox('Remove all mods?', 'Every mod and swap is moved out of the game, so it plays clean. Nothing is deleted: turn them back on here or with a profile.', 'Remove all')) return;
+  const r = await api('/api/mods/remove-all', {}); toast(r.moved + ' mod(s) removed from the game'); await loadMods(false); S = await api('/api/status'); refreshAll();
+});
+async function installFiles(files) {
+  if (!files.length) return;
+  const fd = new FormData(); for (const f of files) fd.append('files', f, f.name);
+  toast('Reading ' + files.length + ' file(s)…');
+  const r = await api('/api/mods/upload', fd);
+  await pickAndInstall(r);
+}
+// pickAndInstall asks what to install from prepared files (r: token, sets) and installs it.
+async function pickAndInstall(r, from) {
+  const body = (from ? `<p class="mute" style="margin:0">Downloaded from Nexus: ${esc(from)}.</p>` : '') + `<p class="mute" style="margin:0">Pick what to install:</p>` + r.sets.map((s, i) => `<label class="row" style="border:1px solid var(--line2);border-radius:8px;padding:10px"><input type="checkbox" data-k="${esc(s.stem)}" ${r.sets.length === 1 || i === 0 ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--acc)"><span class="grow"><strong>${esc(s.stem.split('/').pop())}</strong><br><span class="sub">${esc(s.stem)} · ${esc(s.files.join(', '))}</span></span>${s.format === 'old' ? '<span class="badge b-warn">Old format</span>' : ''}${s.exists ? '<span class="badge b-info">Replaces installed</span>' : ''}</label>`).join('');
+  const keys = await formBox('Install mod', body, 'Install', () => [...document.querySelectorAll('#modal [data-k]')].filter(x => x.checked).map(x => x.dataset.k));
+  if (!keys || !keys.length) return;
+  const res = await api('/api/mods/install', { token: r.token, keys });
+  const hadGalacta = galactaReady();
+  toast(res.installed + ' mod(s) installed'); if ((res.notes || []).length) toast('Sound mod repacked so it won\'t lag: ' + res.notes.join(' · '), false, 9000);
+  await loadMods(true); S = await api('/api/status'); refreshAll();
+  const stems = keys.map(k => k.split('/').pop());
+  const sound = MODS.find(x => x.sound && x.enabled && stems.includes(x.stem));
+  if (!hadGalacta && galactaReady()) toast('Project Galacta is installed: sound mods will play', false, 6000);
+  else if (sound && !galactaReady()) await galactaBox(`${sound.name} is a sound mod.`);
+  await rebuildAffected(keys.length > 1 ? 'these mods' : 'this mod');
+}
+$('pick').onchange = run(async e => { await installFiles([...e.target.files]); e.target.value = ''; });
+const drop = $('drop');
+['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', run(e => installFiles([...e.dataTransfer.files])));
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', e => { e.preventDefault(); if ($('galWait') && !$('galWait').hidden && e.dataTransfer.files.length) run(() => installFiles([...e.dataTransfer.files]))(); });
+
+// ---- profiles ----
+function renderProfiles() {
+  const ps = S.profiles || [];
+  $('profList').innerHTML = ps.length ? ps.map(p => `<div class="lrow" style="grid-template-columns:minmax(0,1fr) auto">
+    <div><div style="font-weight:600">${esc(p.name)}</div><div class="sub">${p.mods.length} mod(s) on</div></div>
+    <div class="acts-r"><button class="btn sm primary" data-apply="${esc(p.name)}">Use</button><button class="btn sm" data-upd="${esc(p.name)}">Update</button><button class="btn sm danger" data-del="${esc(p.name)}">Delete</button></div></div>`).join('') : `<div class="empty">No profiles yet. Turn on the mods you want, then save them as a profile.</div>`;
+}
+$('profSave').onclick = run(async () => { S = await api('/api/profiles/save', { name: $('profName').value }); $('profName').value = ''; renderProfiles(); toast('Profile saved'); });
+$('profList').onclick = run(async e => {
+  const t = e.target.closest('[data-apply],[data-upd],[data-del]'); if (!t) return;
+  if (t.dataset.apply) { const r = await api('/api/profiles/apply', { name: t.dataset.apply }); toast('Profile on' + (r.missing ? ` (${r.missing} mod(s) no longer installed)` : '')); }
+  if (t.dataset.upd) { S = await api('/api/profiles/save', { name: t.dataset.upd }); toast('Profile updated with the mods on now'); }
+  if (t.dataset.del) { if (!await confirmBox('Delete profile?', `"${t.dataset.del}" is removed. Your mods stay as they are.`, 'Delete')) return; S = await api('/api/profiles/delete', { name: t.dataset.del }); }
+  await loadMods(false); S = await api('/api/status'); refreshAll();
+});
+
+// ---- settings ----
+function renderSettings() {
+  renderNexus();
+  if (document.activeElement !== $('paks')) $('paks').value = S.paks || '';
+  if (document.activeElement !== $('aes')) $('aes').value = S.aes || '';
+  const b = S.bypass || {};
+  $('bypassInfo').innerHTML = !S.found ? 'Set the game folder first.' : b.found
+    ? `<span class="badge b-ok">Found</span> <span class="sub">${esc((b.files || []).join(', '))}</span>`
+    : `<span class="badge b-warn">Not found</span> <span>Mods only load with the UTOC Signature Bypass (an .asi file plus an ASI loader in <code>Binaries\\Win64</code>). Get it from its Nexus Mods page.</span>`;
+}
+let nexusPicking = false, nexusPickDone = -1;
+function renderNexus() {
+  const n = S.nexus || {};
+  $('nexusNxm').checked = n.handler === 'on'; $('nexusNxm').disabled = !n.hasKey;
+  $('nexusNxmInfo').textContent = !n.hasKey ? 'Add your API key first.' : n.handler === 'on'
+    ? 'On: on a mod\'s Files tab, Mod Manager Download sends the file here. An update replaces the version you have (the old one is kept, turned off).' + (n.hadOther ? ' Turning it off gives the button back to the program that had it.' : '')
+    : n.handler === 'other' ? 'Another program (like Vortex) gets those downloads now. Turning this on makes the button send them here instead.'
+    : 'Off: turn it on to get updates with one click on the mod\'s Nexus page.';
+  // a Nexus download that isn't an update of a mod you have: pick what to install
+  if (n.pick && !nexusPicking && n.pick.seq !== nexusPickDone) {
+    nexusPicking = true; nexusPickDone = n.pick.seq;
+    pickAndInstall(n.pick, n.pick.name).catch(e => toast(e.message, true)).finally(() => { api('/api/nexus/pick-done', {}); nexusPicking = false; });
+  }
+  $('nexusCheck').hidden = $('nexusForget').hidden = !n.hasKey;
+  const when = n.checked ? new Date(n.checked * 1000).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+  $('nexusInfo').textContent = !n.hasKey ? 'No key yet: update checks are off.' : n.running ? 'Checking Nexus…'
+    : `Connected${n.user ? ' as ' + n.user : ''}.${when ? ' Last checked ' + when + '.' : ''}${n.last ? ' ' + n.last + '.' : ''}`;
+}
+$('nexusKeyPage').onclick = e => { e.preventDefault(); api('/api/link?u=' + encodeURIComponent('https://next.nexusmods.com/settings/api-keys')); };
+$('nexusSave').onclick = run(async () => {
+  const k = $('nexusKey').value.trim(); if (!k) throw new Error('Paste your Nexus API key first');
+  const r = await api('/api/nexus/key', { key: k }); $('nexusKey').value = '';
+  toast(`Nexus key saved${r.user ? ' (' + r.user + ')' : ''}: checking your mods' pages`); S = await api('/api/status'); renderNexus();
+  setTimeout(async () => { S = await api('/api/status'); await loadMods(true); refreshAll(); }, 6000);
+});
+$('nexusCheck').onclick = run(async () => {
+  $('nexusInfo').textContent = 'Checking Nexus…';
+  const r = await api('/api/nexus/check', {}); toast(r.warning ? r.message + '. ' + r.warning : r.message, !!r.warning, 7000);
+  S = await api('/api/status'); await loadMods(true); refreshAll();
+});
+$('nexusNxm').onchange = run(async e => {
+  const on = e.target.checked;
+  const r = await api('/api/nexus/handler', { on });
+  toast(on ? (r.handler === 'on' ? 'Mod Manager Download now sends Nexus files here' : 'Windows didn\'t take the change') : 'Mod Manager Download is handed back', r.handler !== (on ? 'on' : r.handler));
+  S = await api('/api/status'); renderNexus();
+});
+$('nexusForget').onclick = run(async () => { await api('/api/nexus/key', { key: '' }); S = await api('/api/status'); renderNexus(); toast('Nexus key removed'); });
+$('find').onclick = run(async () => { S = await api('/api/detect', {}); refreshAll(); toast('Found Marvel Rivals'); loadGameSkins(); });
+$('saveCfg').onclick = run(async () => { S = await api('/api/config', { paks: $('paks').value, aes: $('aes').value }); refreshAll(); $('cfgMsg').textContent = 'Saved'; setTimeout(() => $('cfgMsg').textContent = '', 2000); loadGameSkins(); });
+$('scanGame').onclick = run(async () => { toast('Scanning game files…'); await loadGameSkins(true); toast('Skin list updated'); });
+$('retryPortraits').onclick = run(async () => { await api('/api/portrait/retry', {}); toast('Missing portraits will be tried again'); renderRows(); });
+$('diag').onclick = run(async () => { const id = $('diagId').value.trim(); if (!/^\d{7}$/.test(id)) throw new Error('Type a 7-digit skin ID'); $('diagOut').textContent = 'Testing the best picture files for ' + id + '…'; const r = await api('/api/portrait/test?id=' + id); $('diagOut').textContent = r.lines.join('\n'); renderRows(); });
+$('openData').onclick = () => api('/api/open?what=data');
+
+// ---- modals ----
+function modal(html) { $('modal').innerHTML = html; $('modalBg').classList.add('on'); $('modal').querySelector('input,textarea,button')?.focus(); }
+function closeModal() { $('modalBg').classList.remove('on'); }
+function confirmBox(title, text, ok) {
+  return new Promise(res => {
+    modal(`<h2 id="mTitle">${esc(title)}</h2><p class="mute" style="margin:0">${esc(text)}</p><div class="row" style="justify-content:flex-end"><button class="btn" id="mNo">Cancel</button><button class="btn primary" id="mYes">${esc(ok)}</button></div>`);
+    $('mYes').onclick = () => { closeModal(); res(true); }; $('mNo').onclick = () => { closeModal(); res(false); };
+  });
+}
+function formBox(title, body, ok, collect) {
+  return new Promise(res => {
+    modal(`<h2 id="mTitle">${esc(title)}</h2>${body}<div class="row" style="justify-content:flex-end"><button class="btn" id="mNo">Cancel</button><button class="btn primary" id="mYes">${esc(ok)}</button></div>`);
+    $('mYes').onclick = () => { const v = collect(); closeModal(); res(v); }; $('mNo').onclick = () => { closeModal(); res(null); };
+  });
+}
+// Project Galacta: sound mods only play through its mod loader. The app links to it rather
+// than shipping it: it can't tell when Galacta updates, and Galacta isn't ours to hand out.
+const GALACTA_URL = 'https://www.nexusmods.com/marvelrivals/mods/12806';
+const galactaMod = () => MODS.find(x => x.kind === 'galacta');
+const galactaReady = () => { const g = galactaMod(); return !!(g && g.enabled && !g.galactaOff); };
+// galactaBox says Galacta is needed. Download opens its page and waits until the app sees
+// it installed and on (then closes by itself); if it's installed but off, it offers to turn
+// it on. Resolves true once it's ready, false when closed, and 'skip' for the skip button
+// (shown when skip names it).
+function galactaBox(why, skip) {
+  return new Promise(res => {
+    let timer = null;
+    const done = v => { clearInterval(timer); closeModal(); res(v); };
+    const g = galactaMod(), off = !!g && !galactaReady();
+    modal(`<h2 id="mTitle">Project Galacta is required</h2>
+      <p class="mute" style="margin:0">${esc(why)} Sound mods only play in game through Project Galacta's mod loader, ${off ? 'which is installed but turned off.' : 'which isn\'t installed.'}</p>
+      <p class="sub" id="galWait" style="margin:0" hidden></p>
+      <div class="row" style="justify-content:flex-end"><button class="btn" id="mNo">Close</button>${skip ? `<button class="btn" id="galSkip">${esc(skip)}</button>` : ''}${off ? '<button class="btn primary" id="galOn">Turn it on</button>' : '<button class="btn primary" id="galDl">Download</button>'}</div>`);
+    $('mNo').onclick = () => done(false);
+    if (skip) $('galSkip').onclick = () => done('skip');
+    if (off) $('galOn').onclick = run(async () => { await api('/api/mods/toggle', { key: g.key, on: true }); await loadMods(false); S = await api('/api/status'); refreshAll(); toast('Project Galacta is on'); done(true); });
+    else $('galDl').onclick = () => {
+      api('/api/link?u=' + encodeURIComponent(GALACTA_URL));
+      const w = $('galWait'); w.hidden = false;
+      w.innerHTML = '<span class="pulse"></span>Waiting for Project Galacta. Drop the download on this window to install it, or put it in the mods folder yourself. This closes by itself once it\'s found.';
+      $('galDl').textContent = 'Open the page again';
+      if (timer) return;
+      timer = setInterval(async () => {
+        if (!$('galWait')) { clearInterval(timer); return; } // another window took its place
+        try { await loadMods(false); } catch { return; }
+        if (galactaReady()) { S = await api('/api/status'); refreshAll(); toast('Project Galacta found: sound mods will play', false, 6000); done(true); }
+      }, 2500);
+    };
+  });
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('modalBg').classList.contains('on')) $('mNo')?.click(); });
+
+// ---- job drawer ----
+// open: the log at the bottom; mini: hidden down to a bar (what runs and its latest step)
+// that opens it again; closed once the task is done
+let jobNext = 0, jobPoll = null, jobSeq = -1, jobRunning = false;
+function setDrawer(mode) {
+  const d = $('drawer');
+  d.classList.toggle('on', mode === 'open'); d.classList.toggle('mini', mode === 'mini');
+  document.body.classList.toggle('jobmini', mode === 'mini');
+  $('hideDrawer').textContent = mode === 'mini' ? 'Show' : jobRunning ? 'Hide' : 'Close';
+  $('hideDrawer').title = mode === 'mini' ? 'Show the whole log' : jobRunning ? 'Shrink it to a bar at the bottom; click the bar to open it again' : '';
+}
+const drawerMode = () => $('drawer').classList.contains('on') ? 'open' : $('drawer').classList.contains('mini') ? 'mini' : '';
+function openJob(title) {
+  $('jobTitle').textContent = title; $('jobLog').textContent = ''; $('jobLast').textContent = ''; $('jobState').textContent = ''; $('spin').style.display = '';
+  jobRunning = true; setDrawer('open'); jobNext = 0; clearInterval(jobPoll); jobPoll = setInterval(pollJob, 600);
+}
+async function pollJob() {
+  try {
+    const r = await api('/api/job?since=' + jobNext); jobSeq = r.seq;
+    if (r.lines.length) {
+      $('jobLog').textContent += (jobNext ? '\n' : '') + r.lines.join('\n'); jobNext = r.next; $('jobLog').scrollTop = 1e9;
+      const last = r.lines.map(l => l.trim()).filter(Boolean).pop(); if (last) $('jobLast').textContent = last;
+    }
+    if (!r.running) {
+      clearInterval(jobPoll); $('spin').style.display = 'none'; jobRunning = false;
+      $('jobState').textContent = r.ok ? 'Done' : 'Finished with problems';
+      setDrawer(drawerMode());
+      S = await api('/api/status'); await loadMods(true); refreshAll();
+      if (r.ok) setTimeout(() => { if (!jobRunning) setDrawer(''); }, 4000);
+    }
+  } catch (e) {}
+}
+// shows what's running: the drawer opened again, or, when it was closed, the task's log
+function showJob() {
+  if (drawerMode()) { setDrawer('open'); return; }
+  if (S.job && S.job.running) { jobSeq = S.job.seq; openJob(S.job.title); }
+}
+$('hideDrawer').onclick = e => { e.stopPropagation(); const m = drawerMode(); setDrawer(m === 'mini' ? 'open' : jobRunning ? 'mini' : ''); };
+$('drawerH').onclick = () => { if (drawerMode() === 'mini') setDrawer('open'); };
+
+// ---- window: the header is the title bar (only inside the app window, not in a browser) ----
+(function () {
+  if (typeof window.rscWin !== 'function') return;
+  const tb = $('titlebar');
+  $('winbtns').hidden = false;
+  for (const id of ['rzTop', 'rzTL', 'rzTR']) $(id).hidden = false;
+  const setMax = m => {
+    document.body.classList.toggle('maxed', !!m);
+    const b = document.querySelector('[data-win=max]');
+    b.setAttribute('aria-label', m ? 'Restore' : 'Maximize'); b.title = m ? 'Restore' : 'Maximize';
+  };
+  window.__rscWin = setMax;
+  const call = a => window.rscWin(a).then(setMax).catch(() => {});
+  $('winbtns').onclick = e => { const b = e.target.closest('[data-win]'); if (b) call(b.dataset.win); };
+  // empty space in the bar drags the window; a second press soon after maximizes or restores
+  // (Windows takes over the mouse while dragging, so the page never sees a double-click)
+  const free = t => !t.closest('button, a, input, select, textarea, label');
+  let last = { t: 0, x: 0, y: 0 };
+  tb.addEventListener('mousedown', e => {
+    if (e.button !== 0 || !free(e.target)) return;
+    e.preventDefault();
+    const quick = e.timeStamp - last.t < 500 && Math.abs(e.screenX - last.x) < 6 && Math.abs(e.screenY - last.y) < 6;
+    last = quick ? { t: 0, x: 0, y: 0 } : { t: e.timeStamp, x: e.screenX, y: e.screenY };
+    call(quick ? 'max' : 'drag');
+  });
+  for (const [id, a] of [['rzTop', 'resize:top'], ['rzTL', 'resize:topleft'], ['rzTR', 'resize:topright']])
+    $(id).addEventListener('mousedown', e => { if (e.button === 0) { e.preventDefault(); call(a); } });
+  call('state');
+})();
+
+// ---- emote swaps ----
+let EMOTES = null;
+const emoteName = id => { for (const h of Object.values((EMOTES || {}).heroes || {})) { const e = h.find(x => x.id === id); if (e && e.name) return e.name; } return id; };
+let emoteWait = null;
+async function loadEmotes() {
+  if (EMOTES) return;
+  let r;
+  try { r = await api('/api/emotes'); } catch (e) { $('eNote').textContent = e.message; return; }
+  if (r.pending) {
+    // the first time, the app reads the game's whole file list: ask again until it's done
+    $('eNote').innerHTML = '<span class="pulse"></span>Reading the game\'s emotes. The first time takes a few minutes; this fills in by itself.';
+    clearTimeout(emoteWait); emoteWait = setTimeout(loadEmotes, 4000);
+    return;
+  }
+  EMOTES = r;
+  const hs = Object.keys(EMOTES.heroes).sort((a, b) => (EMOTES.heroNames[a] || a).localeCompare(EMOTES.heroNames[b] || b));
+  const last = S.swaps.find(s => s.kind === 'emote'), used = last && (last.hero || last.dst.slice(0, 4));
+  $('eHero').innerHTML = hs.map(h => `<option value="${h}"${used === h ? ' selected' : ''}>${esc(EMOTES.heroNames[h] || h)}</option>`).join('');
+  fillEmotes(); renderSwaps();
+}
+// how each emote plays (loops, length), read from the game for the hero on show
+const EDET = {};
+async function loadEmoteDetails(h) {
+  if (EDET[h]) return;
+  let r; try { r = await api('/api/emotes/details?hero=' + h); } catch (e) { return; }
+  if (r.pending) { setTimeout(() => { if (curView === 'emotes' && $('eHero').value === h) loadEmoteDetails(h); }, 3000); return; }
+  EDET[h] = r.details || {}; if ($('eHero').value === h) fillEmotes(true);
+}
+function emoteOpt(e, sel, h, who) {
+  const d = (EDET[h] || {})[e.id], how = !d ? '' : d.loops ? ' · loops' : d.secs ? ` · ${d.secs} s` : '';
+  return `<option value="${e.id}"${e.id === sel ? ' selected' : ''}>${who ? esc(who) + ': ' : ''}${esc(e.name || 'Unnamed ' + e.id)}${e.id.startsWith('9999') ? ' (every hero)' : ''}${how}</option>`;
+}
+// named emotes first, by name; the few the game gives no name go last
+const byName = (a, b) => (!a.name - !b.name) || (a.name || a.id).localeCompare(b.name || b.id);
+// another hero's emote (not one every hero has), for the experimental cross-hero swap
+const otherHero = (id, h) => !id.startsWith(h) && !id.startsWith('9999');
+function otherEmotes(h) {
+  const out = [];
+  for (const [o, list] of Object.entries(EMOTES.heroes)) {
+    if (o === h) continue;
+    for (const e of list) if (e.id.startsWith(o)) out.push({ ...e, who: EMOTES.heroNames[o] || o });
+  }
+  return out.sort((a, b) => a.who.localeCompare(b.who) || byName(a, b));
+}
+function fillEmotes(keep) {
+  const h = $('eHero').value, list = (EMOTES.heroes[h] || []).slice().sort(byName);
+  const own = list.filter(e => e.id.startsWith(h)), det = EDET[h] || {};
+  const def = keep === true && $('eDst').value || (own.find(e => e.id.slice(4, 7) === '001' && e.id.endsWith('01')) || own[0] || {}).id;
+  const src = keep === true && $('eSrc').value || (list.find(x => x.id !== def) || {}).id;
+  // emotes that loop keep going in matches (the servers end the others after their own
+  // length), so they make the best ones to use
+  const loops = list.filter(e => (det[e.id] || {}).loops), rest = list.filter(e => !(det[e.id] || {}).loops);
+  $('eDst').innerHTML = loops.length
+    ? `<optgroup label="Recommended: these loop, so it keeps going">${loops.map(e => emoteOpt(e, def, h)).join('')}</optgroup><optgroup label="Stop after their own length">${rest.map(e => emoteOpt(e, def, h)).join('')}</optgroup>`
+    : list.map(e => emoteOpt(e, def, h)).join('');
+  fillSrc(src);
+  emoteNote();
+  loadEmoteDetails(h);
+}
+// the Play list: the hero's emotes, then other heroes'. It lives in a hidden select (the
+// value the rest reads) and shows as a dropdown with a search box at its top.
+function fillSrc(sel) {
+  const h = $('eHero').value, list = (EMOTES.heroes[h] || []).slice().sort(byName), hn = EMOTES.heroNames[h] || h;
+  const others = otherEmotes(h);
+  if (![...list, ...others].some(e => e.id === sel)) sel = (list[0] || {}).id;
+  $('eSrc').innerHTML = `<optgroup label="${esc(hn)}">${list.map(e => emoteOpt(e, sel, h)).join('')}</optgroup>` +
+    `<optgroup label="Other heroes (experimental)">${others.map(e => emoteOpt(e, sel, h, e.who)).join('')}</optgroup>`;
+  showPick();
+}
+// a dropdown with a search box at the top of its list. Its value lives in a hidden select
+// (p + 'Src', optgroups and options); the button shows the choice and the list, narrowed
+// to the search (a name, its hero or its ID), opens under it. onChoose runs on a choice.
+function searchPick(p, noun, onChoose) {
+  const el = k => $(p + k);
+  let on = -1;
+  const show = () => {
+    const o = el('Src').selectedOptions[0];
+    el('PickVal').textContent = o ? o.textContent : 'No ' + noun;
+    if (!el('PickPop').hidden) list();
+  };
+  const list = () => {
+    const q = el('Find').value.trim().toLowerCase(), cur = el('Src').value;
+    let html = '', n = 0;
+    for (const g of el('Src').querySelectorAll('optgroup')) {
+      const opts = [...g.children].filter(o => !q || (o.textContent + ' ' + g.label + ' ' + o.value).toLowerCase().includes(q));
+      if (!opts.length) continue;
+      html += `<div class="pick-grp" role="presentation">${esc(g.label)}</div>`;
+      for (const o of opts) html += `<div class="pick-opt" role="option" id="${p}Po${n++}" data-v="${o.value}" aria-selected="${o.value === cur}">${esc(o.textContent)}</div>`;
+    }
+    el('PickList').innerHTML = html || `<div class="pick-none">No ${noun} match</div>`;
+    const opts = [...el('PickList').querySelectorAll('.pick-opt')];
+    on = Math.max(0, opts.findIndex(o => o.dataset.v === cur));
+    mark(true);
+  };
+  const mark = scroll => {
+    const opts = [...el('PickList').querySelectorAll('.pick-opt')];
+    opts.forEach((o, i) => o.classList.toggle('on', i === on));
+    const o = opts[on];
+    el('Find').setAttribute('aria-activedescendant', o ? o.id : '');
+    if (o && scroll) o.scrollIntoView({ block: 'nearest' });
+  };
+  const open = yes => {
+    el('PickPop').hidden = !yes;
+    el('PickBtn').setAttribute('aria-expanded', yes);
+    if (yes) { el('Find').value = ''; list(); el('Find').focus(); }
+  };
+  const choose = v => {
+    if (!v) return;
+    el('Src').value = v;
+    open(false); show(); onChoose(); el('PickBtn').focus();
+  };
+  el('PickBtn').onclick = () => open(el('PickPop').hidden);
+  el('PickBtn').onkeydown = e => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); open(true); } };
+  el('Find').oninput = list;
+  el('Find').onkeydown = e => {
+    const n = el('PickList').querySelectorAll('.pick-opt').length;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (n) { on = (on + (e.key === 'ArrowDown' ? 1 : n - 1)) % n; mark(true); } }
+    else if (e.key === 'Enter') { e.preventDefault(); const o = el('PickList').querySelectorAll('.pick-opt')[on]; if (o) choose(o.dataset.v); }
+    else if (e.key === 'Escape') { e.preventDefault(); open(false); el('PickBtn').focus(); }
+  };
+  el('PickList').onclick = e => { const o = e.target.closest('.pick-opt'); if (o) choose(o.dataset.v); };
+  el('PickList').onmousemove = e => {
+    const o = e.target.closest('.pick-opt'); if (!o) return;
+    const i = [...el('PickList').querySelectorAll('.pick-opt')].indexOf(o);
+    if (i !== on) { on = i; mark(false); }
+  };
+  document.addEventListener('mousedown', e => { if (!el('PickPop').hidden && !el('Pick').contains(e.target)) open(false); });
+  return { show };
+}
+const ePick = searchPick('e', 'emotes', () => emoteNote());
+const showPick = () => ePick.show();
+function emoteNote() {
+  const h = $('eHero').value, list = EMOTES.heroes[h] || [], sid = $('eSrc').value;
+  const cross = otherHero(sid, h);
+  const src = cross ? (EMOTES.heroes[sid.slice(0, 4)] || []).find(e => e.id === sid) : list.find(e => e.id === sid), dst = list.find(e => e.id === $('eDst').value);
+  const notes = [];
+  if (src && dst) {
+    if (src.id === dst.id) notes.push('Pick two different emotes.');
+    if (cross) notes.push(`Experimental: ${EMOTES.heroNames[sid.slice(0, 4)] || 'another hero'}'s animation, fitted onto ${EMOTES.heroNames[h] || 'this hero'} by the game's own retargeting (the way it fits emotes every hero has). It may not move at all, or look off. Its sounds and effects may not come with it.`, fitNote('e', EMOTES.heroNames[h] || 'this hero', EMOTES.heroNames[sid.slice(0, 4)] || 'the other hero'));
+    const miss = cross ? [] : dst.bodies.filter(b => !src.bodies.includes(b));
+    if (miss.length) notes.push(`${src.name || src.id} has no animation for ${miss.length > 1 ? 'some bodies' : 'one body'} of this hero: ${miss.length > 1 ? 'those keep' : 'that one keeps'} ${dst.name || dst.id}.`);
+    if (!cross && dst.lobby && !src.lobby) notes.push('On the hero screen it plays the in-match animation.');
+    const dd = (EDET[h] || {})[dst.id];
+    if (dd && !dd.loops && src.id !== dst.id) notes.push(`In matches it stops when ${dst.name || dst.id} would${dd.secs ? ` (after about ${dd.secs} s)` : ''}: the game's servers end an emote after the one you use. To keep it going, use one from "Recommended".`);
+    const mods = MODS.filter(m => m.enabled && !m.isSwap && (m.chainSkins || []).includes(h + '001'));
+    if (mods.length) notes.push(`Emote and animation mods on ${EMOTES.heroNames[h] || h} you have on: ${mods.map(m => m.name).join(', ')}. Mods on the emote it plays come with it.`);
+  }
+  fitRow('e', !!(src && dst && cross), EMOTES.heroNames[h] || 'this hero', EMOTES.heroNames[sid.slice(0, 4)] || 'the other hero', emoteNote);
+  $('eNote').textContent = notes.join(' ') || 'Use the emote on the right in game to see the one in the middle.';
+  $('eBuild').disabled = !src || !dst || src.id === dst.id || !S.found;
+  $('eBuild').textContent = waitWhen() ? 'Build' + waitWhen() : 'Build emote swap';
+}
+$('eHero').onchange = () => fillEmotes();
+$('eDst').onchange = emoteNote;
+$('eBuild').onclick = run(async () => {
+  const src = $('eSrc').value, dst = $('eDst').value, hero = $('eHero').value;
+  if (!otherHero(src, hero) && !galactaReady() && !await galactaBox(`${emoteName(src)} may bring sounds from an emote mod or another skin.`, 'Build anyway')) return;
+  await api('/api/swaps/add', { kind: 'emote', src, dst, hero, fit: otherHero(src, hero) ? FIT.e : '' });
+  openJob('Building ' + emoteName(src) + ' → ' + emoteName(dst));
+});
+
+// another hero's emote or MVP: whose build the body follows (Swap.Fit)
+const FIT = { e: '', v: 'anim' };
+function fitRow(p, cross, hero, other, onChange) {
+  const row = $(p + 'Fit');
+  row.hidden = !cross;
+  if (!cross) return;
+  for (const b of row.querySelectorAll('[data-fit]')) {
+    b.textContent = b.dataset.fit ? `Follow ${other}'s animation` : `Keep ${hero}'s build`;
+    b.setAttribute('aria-pressed', b.dataset.fit === FIT[p]);
+  }
+  row.onclick = e => { const b = e.target.closest('[data-fit]'); if (b) { FIT[p] = b.dataset.fit; onChange(); } };
+}
+const fitNote = (p, hero, other) => FIT[p] ? `Body: ${hero} takes ${other}'s build while it plays, so hands reach what the animation holds; the face stays ${hero}'s.` : `Body: ${hero} keeps their own build, so hands may miss what the animation holds.`;
+
+// ---- MVP swaps ----
+let MVPS = null;
+const mvpName = id => { for (const l of Object.values((MVPS || {}).heroes || {})) { const m = l.find(x => x.id === id); if (m && m.name) return m.name; } return id; };
+const mvpOpt = (m, sel, who) => `<option value="${m.id}"${m.id === sel ? ' selected' : ''}>${who ? esc(who) + ': ' : ''}${esc(m.name || 'Unnamed ' + m.id)}</option>`;
+const vPick = searchPick('v', 'MVPs', () => mvpNote());
+async function loadMVPs() {
+  if (MVPS) return;
+  $('vNote').innerHTML = '<span class="pulse"></span>Reading the game\'s MVPs…';
+  try { MVPS = await api('/api/mvps'); } catch (e) { $('vNote').textContent = e.message; return; }
+  const hs = Object.keys(MVPS.heroes).sort((a, b) => (MVPS.heroNames[a] || a).localeCompare(MVPS.heroNames[b] || b));
+  const last = S.swaps.find(s => s.kind === 'mvp'), used = last ? last.dst.slice(0, 4) : $('eHero').value;
+  $('vHero').innerHTML = hs.map(h => `<option value="${h}"${used === h ? ' selected' : ''}>${esc(MVPS.heroNames[h] || h)}</option>`).join('');
+  fillMVPs(); renderSwaps();
+}
+function fillMVPs(keep) {
+  const h = $('vHero').value, list = (MVPS.heroes[h] || []).slice().sort(byName), hn = MVPS.heroNames[h] || h;
+  const def = keep === true && $('vDst').value || (list.find(m => m.id.endsWith('001301')) || list[0] || {}).id;
+  const src = keep === true && $('vSrc').value || (list.find(m => m.id !== def) || {}).id;
+  $('vDst').innerHTML = list.map(m => mvpOpt(m, def)).join('');
+  const others = [];
+  for (const [o, l] of Object.entries(MVPS.heroes)) if (o !== h) for (const m of l) others.push({ ...m, who: MVPS.heroNames[o] || o });
+  others.sort((a, b) => a.who.localeCompare(b.who) || byName(a, b));
+  $('vSrc').innerHTML = `<optgroup label="${esc(hn)}">${list.map(m => mvpOpt(m, src)).join('')}</optgroup>` +
+    `<optgroup label="Other heroes (experimental)">${others.map(m => mvpOpt(m, src, m.who)).join('')}</optgroup>`;
+  vPick.show(); mvpNote();
+}
+function mvpNote() {
+  const h = $('vHero').value, src = $('vSrc').value, dst = $('vDst').value, cross = src && src.slice(0, 4) !== h;
+  const notes = [];
+  if (src && src === dst) notes.push('Pick two different MVPs.');
+  fitRow('v', !!cross, MVPS.heroNames[h] || 'this hero', MVPS.heroNames[src.slice(0, 4)] || 'the other hero', mvpNote);
+  if (cross) notes.push(`Experimental: ${esc(MVPS.heroNames[src.slice(0, 4)] || 'another hero')}'s MVP played by ${esc(MVPS.heroNames[h] || 'this hero')}. Its stage, props and camera come with it, but it was made for the other hero: expect this hero's own weapons in the way and rough close-ups.`);
+  if (cross) notes.push(esc(fitNote('v', MVPS.heroNames[h] || 'this hero', MVPS.heroNames[src.slice(0, 4)] || 'the other hero')));
+  const taken = S.swaps.find(s => s.kind === 'mvp' && s.dst === dst && s.src !== src);
+  if (taken) notes.push(`${esc(mvpName(dst))} already plays ${esc(mvpName(taken.src))}: delete that swap first.`);
+  if (!cross && src && dst && src !== dst) notes.push(`Equip ${esc(mvpName(dst))} in game; it plays ${esc(mvpName(src))} instead. You don't need to own ${esc(mvpName(src))}.`);
+  $('vNote').innerHTML = notes.join(' ');
+  $('vBuild').disabled = !src || !dst || src === dst || !!taken || !S.found;
+  $('vBuild').textContent = waitWhen() ? 'Build' + waitWhen() : 'Build MVP swap';
+}
+// the MVPs that come with a skin (its own, or the skin's it recolors)
+function skinMVPs(skin) { return ((MVPS && MVPS.forSkin) || {})[skin] || []; }
+// suggest the MVP that comes with the skin each skin swap shows
+function mvpSuggest() {
+  const box = $('vSuggest'), seen = new Set(), rows = [];
+  for (const s of S.swaps) {
+    if (s.kind === 'emote' || s.kind === 'mvp' || !s.enabled) continue;
+    for (const id of skinMVPs(s.src)) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const def = s.dst.slice(0, 4) + '001301';
+      const have = S.swaps.find(x => x.kind === 'mvp' && x.src === id);
+      const busy = S.swaps.find(x => x.kind === 'mvp' && x.dst === def);
+      const act = have ? `<span class="badge ${have.enabled ? 'b-ok' : 'b-off'}">${have.enabled ? 'Plays on' : 'Set up on'} ${esc(mvpName(have.dst))}${have.enabled ? '' : ' · off'}</span>`
+        : !busy ? `<button class="btn sm primary" data-vs="${id}" data-vd="${def}"${S.found ? '' : ' disabled'}>Play on Default${waitWhen()}</button>`
+        : `<button class="btn sm" data-vpick="${id}">Choose where</button>`;
+      rows.push(`<div class="sugg-row"><div class="t">Your <b>${esc(skinName(s.src))}</b> skin swap goes with the MVP <b>${esc(mvpName(id))}</b>.
+        <div class="sub">${have ? 'Equip ' + esc(mvpName(have.dst)) + ' in game to see it.' : busy ? `Default already plays ${esc(mvpName(busy.src))}: pick another MVP to play it on.` : `Equip Default in game and it plays ${esc(mvpName(id))}. You don't need to own it.`}</div></div>${act}</div>`);
+    }
+  }
+  box.innerHTML = rows.join('');
+  box.hidden = !rows.length;
+}
+$('vSuggest').onclick = run(async e => {
+  const b = e.target.closest('[data-vs],[data-vpick]'); if (!b) return;
+  if (b.dataset.vpick) {
+    const id = b.dataset.vpick, h = id.slice(0, 4);
+    if ([...$('vHero').options].some(o => o.value === h)) $('vHero').value = h;
+    fillMVPs(); $('vSrc').value = id; vPick.show(); mvpNote(); $('vDst').focus();
+    return;
+  }
+  const src = b.dataset.vs, dst = b.dataset.vd;
+  await api('/api/swaps/add', { kind: 'mvp', src, dst });
+  openJob('Building MVP ' + mvpName(src) + ' → ' + mvpName(dst));
+});
+$('vHero').onchange = () => fillMVPs();
+$('vDst').onchange = mvpNote;
+$('vBuild').onclick = run(async () => {
+  const src = $('vSrc').value, dst = $('vDst').value;
+  await api('/api/swaps/add', { kind: 'mvp', src, dst, fit: src.slice(0, 4) !== dst.slice(0, 4) ? FIT.v : '' });
+  openJob('Building MVP ' + mvpName(src) + ' → ' + mvpName(dst));
+});
+
+// ---- shell ----
+const TAB_ORDER = ['skins', 'swaps', 'emotes', 'mods', 'profiles', 'settings'];
+const calm = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+// move the green pill under the chosen tab (without sliding on first paint)
+function moveTabInd(instant) {
+  const ind = $('tabInd'), b = document.querySelector('nav.tabs button[aria-selected=true]');
+  if (!ind || !b) return;
+  ind.classList.toggle('still', !!instant);
+  ind.style.width = b.offsetWidth + 'px';
+  ind.style.transform = `translateX(${b.offsetLeft}px)`;
+  if (instant) requestAnimationFrame(() => ind.classList.remove('still'));
+}
+let curView = 'skins';
+function show(v) {
+  const from = TAB_ORDER.indexOf(curView), to = TAB_ORDER.indexOf(v), changed = v !== curView;
+  curView = v;
+  document.querySelectorAll('nav.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === v));
+  document.querySelectorAll('.view').forEach(x => x.classList.toggle('on', x.id === 'v-' + v));
+  moveTabInd(false);
+  // the new page slides in from the side of the tab it came from
+  const el = $('v-' + v);
+  if (changed && el && el.animate) {
+    const dx = calm() ? 0 : (to > from ? 18 : -18);
+    el.animate([{ opacity: 0, transform: `translateX(${dx}px)` }, { opacity: 1, transform: 'none' }],
+      { duration: calm() ? 120 : 240, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  }
+  if (v === 'mods') loadMods(true).then(renderMods).catch(() => {});
+  if (v === 'emotes') { loadEmotes(); loadMVPs(); }
+  if (v === 'swaps' && S.found) loadMVPs();
+}
+moveTabInd(true);
+window.addEventListener('resize', () => moveTabInd(true));
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => moveTabInd(true));
+document.querySelector('nav.tabs').onclick = e => { const b = e.target.closest('[data-v]'); if (b) show(b.dataset.v); };
+// the game crashed since last looked: what it said, and the mods it points at
+function renderCrash() {
+  const c = S.crash, bar = $('crashBar');
+  if (!c) { bar.hidden = true; return; }
+  const when = new Date(c.time), t = when.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const day = when.toDateString() === new Date().toDateString() ? '' : ' on ' + when.toLocaleDateString();
+  const all = c.suspects || [], on = all.filter(x => x.enabled && !x.since), off = all.filter(x => !x.enabled && !x.since), since = all.filter(x => x.since);
+  const why = (c.message || '').replace(/\s+/g, ' ').slice(0, 400);
+  const lead = on.length ? `The game crashed at ${t}${day} loading a file from <strong>${esc(on.map(x => x.name).join(', '))}</strong>.`
+    : since.length ? `The game crashed at ${t}${day} loading a file from ${esc(since.map(x => x.name).join(', '))}. ${since.length > 1 ? 'They have' : 'It has'} been rebuilt or updated since, so this is probably fixed.`
+    : off.length ? `The game crashed at ${t}${day} loading a file from ${esc(off.map(x => x.name).join(', '))}, which is off now.`
+    : `The game crashed at ${t}${day}. The crash report doesn't name any of your mods.`;
+  bar.innerHTML = `<div class="msg"><div>${lead}</div>${why ? `<div class="why" title="${esc(c.message)}">${esc(why)}</div>` : ''}</div>
+    <div class="acts-r">${on.map(x => `<button class="btn sm danger" data-crashoff="${esc(x.key)}">Turn off ${esc(x.name)}</button>`).join('')}<button class="btn sm" id="crashOk">Dismiss</button></div>`;
+  bar.hidden = false;
+  $('crashOk').onclick = run(async () => { S = await api('/api/crash/dismiss', { id: c.id }); refreshAll(); });
+  for (const b of bar.querySelectorAll('[data-crashoff]')) b.onclick = run(async () => {
+    const x = on.find(y => y.key === b.dataset.crashoff);
+    if (x.swapId) await api('/api/swaps/toggle', { id: x.swapId, on: false }); else await api('/api/mods/toggle', { key: x.key, on: false });
+    toast(x.name + ' is off');
+    await loadMods(false); S = await api('/api/crash/dismiss', { id: c.id }); refreshAll();
+  });
+}
+// the game updated: swaps rebuild themselves; mods that replace files it changed may break
+function renderPatch() {
+  const p = S.patch, bar = $('patchBar');
+  if (!p || p.seen) { bar.hidden = true; return; }
+  const day = new Date(p.at).toLocaleDateString([], { month: 'short', day: 'numeric' });
+  const checked = MODS.some(m => m.check), updated = MODS.filter(m => m.check && m.check.from), lost = MODS.filter(m => m.enabled && m.check && (m.check.lost || []).length);
+  const hit = lost;
+  const waiting = S.swaps.some(x => x.stale === 'game');
+  const sw = !p.swaps ? '' : waiting ? (waitWhen() ? ` Your swaps rebuild${waitWhen()}.` : ` Rebuilding your swaps…`) : ` Your swaps are up to date with it.`;
+  const names = l => esc(l.slice(0, 3).map(m => m.name).join(', ')) + (l.length > 3 ? ` and ${l.length - 3} more` : '');
+  const mods = !checked ? (waitWhen() ? ` Your downloaded mods are checked against it${waitWhen()}.` : ' Checking your downloaded mods against it…')
+    : (updated.length ? ` The update moved files ${updated.length > 1 ? `${updated.length} of your mods replace` : 'one of your mods replaces'}: ${updated.length > 1 ? 'their' : 'its'} updated cop${updated.length > 1 ? 'ies are' : 'y is'} on (${names(updated)}).` : '')
+      + (lost.length ? ` ${lost.length} mod${lost.length > 1 ? 's need' : ' needs'} a new version: ${names(lost)}.` : ' All of your downloaded mods fit it.');
+  bar.innerHTML = `<div class="msg">The game updated (${esc(day)}).${sw}${mods}</div>
+    <div class="acts-r">${hit.length ? '<button class="btn sm" id="patchShow">Show them</button>' : ''}<button class="btn sm" id="patchOk">Dismiss</button></div>`;
+  bar.hidden = false;
+  $('patchOk').onclick = run(async () => { S = await api('/api/patch/dismiss', {}); refreshAll(); });
+  if ($('patchShow')) $('patchShow').onclick = () => { MF.q = MF.hero = MF.kind = ''; MF.state = 'patch'; $('mQ').value = ''; show('mods'); renderMods(); };
+}
+function refreshAll() { renderCrash(); renderPatch(); renderChips(); renderRows(); renderSwaps(); renderMods(); renderProfiles(); renderSettings(); }
+async function loadGameSkins(build) {
+  try { const r = await api('/api/gameskins' + (build ? '?build=1' : '')); addGameSkins(r); fillHeroes(); renderRows(); } catch (e) {}
+}
+(async () => {
+  try { S = await api('/api/status'); } catch (e) { toast(e.message, true); }
+  fillHeroes(); refreshAll();
+  if (!S.found) { show('settings'); toast('Find your game folder to start'); return; }
+  await loadMods(false).catch(() => {}); refreshAll();
+  loadGameSkins(true);
+  loadMods(true).then(refreshAll).catch(() => {});
+  const j = await api('/api/job').catch(() => null); followJob(j);
+  setInterval(async () => { try { const n = await api('/api/status'); const wasP = (S.portraits || {}).running, nowP = (n.portraits || {}).running; let changed = n.running !== S.running || n.updating !== S.updating || n.rebuild !== S.rebuild || n.fp !== S.fp || (wasP && !nowP);
+    if (n.modsFP !== S.modsFP) { await loadMods(false); changed = true; } // mods added, removed or moved outside the app
+    if (n.heldSeq !== S.heldSeq && n.heldNote) { toast(n.heldNote, /Failed/.test(n.heldNote), 9000); await loadMods(false); changed = true; }
+    if ((n.held || []).length !== (S.held || []).length) changed = true;
+    if ((n.crash || {}).id !== (S.crash || {}).id) changed = true;
+    if (JSON.stringify(n.patch || null) !== JSON.stringify(S.patch || null)) { await loadMods(false); changed = true; }
+    S = n; followJob(n.job); if (changed) refreshAll(); else renderChips(); } catch (e) {} }, 4000);
+})();
+}
+</script>
+</body></html>

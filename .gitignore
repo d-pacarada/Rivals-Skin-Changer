@@ -1,0 +1,9 @@
+# built app
+/Rivals Skin Changer*.exe
+/Rivals-Skin-Changer*.exe
+/rivalsskinchanger
+
+# development files kept out of the repository
+/_dev/
+go.work
+go.work.sum
