@@ -363,7 +363,6 @@ func buildOneLog(paks string, sw Swap, jlog Logger) (Swap, error) {
 	sw.Report = res.Summary
 	sw.Chained = nil
 	sw.Base = res.Base
-	sw.Sharers = res.Sharers
 	chain = append(chain, res.BaseChain...)
 	if sw.Kind != "emote" && sw.Parts.Sounds {
 		chain = append(chain, soundBase(mods, sw.Dst)...) // the sound mods its banks build on
@@ -509,17 +508,8 @@ func swapFormat(sw Swap) string {
 	if crossEmote(sw) {
 		return crossEmoteFormat
 	}
-	if keptModels(sw) {
-		return keptModelsFormat
-	}
 	return ""
 }
-
-// keptModelsFormat marks skin swaps that leave the other skins wearing the target's model
-// as they were (sharedmodel.go); older ones ask for a rebuild.
-const keptModelsFormat = "|kept-1"
-
-func keptModels(sw Swap) bool { return sw.Kind == "" && sw.Parts.Model }
 
 // mvpFormat marks MVP swaps built the current way (with the played MVP's stage; ending in
 // colour where its painting would be another skin's); older ones ask for a rebuild.
@@ -692,8 +682,6 @@ func statusPayload() map[string]any {
 		} else if sw.Kind == "mvp" && !strings.Contains(sw.ChainFP, mvpFormat) {
 			sw.Stale = "app"
 		} else if crossEmote(*sw) && !strings.Contains(sw.ChainFP, crossEmoteFormat) {
-			sw.Stale = "app"
-		} else if keptModels(*sw) && !strings.Contains(sw.ChainFP, keptModelsFormat) {
 			sw.Stale = "app"
 		} else if found && chainFP(swapChain(mods, *sw))+emoteSetFP(s.Swaps, *sw)+swapFormat(*sw) != sw.ChainFP {
 			sw.Stale = "mods"

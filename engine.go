@@ -53,10 +53,6 @@ type Swap struct {
 	Chained []string `json:"chained"`          // installed mods the source was taken from
 	ChainFP string   `json:"chainFp"`          // fingerprint of those mods at build time
 	Base    string   `json:"base,omitempty"`   // for a recolor source: the skin whose models it uses
-	// for a model swap: the hero's other skins that wear the target's model, which got a
-	// copy of the original ("none"; "" when that doesn't apply). A game update that changes
-	// them needs a rebuild.
-	Sharers string `json:"sharers,omitempty"`
 	Hero    string   `json:"hero,omitempty"`   // for an emote swap: the hero (Dst can be an emote every hero has)
 	// another hero's emote or MVP: "" keeps this hero's own build, "anim" follows the
 	// animation's (its hands then reach what the animation holds; the face stays fitted)
@@ -293,7 +289,6 @@ type BuildResult struct {
 	Files     []string
 	Summary   string
 	Counts    map[string][2]int // part -> {swapped, tried}
-	Sharers   string            // see Swap.Sharers
 }
 
 // stackDir builds a folder of hard links: the game's containers plus the chained mods,
@@ -528,12 +523,7 @@ func BuildSwap(in BuildInput) (BuildResult, error) {
 		}
 	}
 	if len(ownModels) > 0 {
-		// other skins that wear the target's model keep the original (sharedmodel.go)
-		sh, err := keepSharedModels(in, hero, dst, ownModels, work, stage, log)
-		if err != nil {
-			log("  ! Could not keep the original model for the other skins that wear it (%v)", err)
-		}
-		res.Sharers = sh
+		noteSharedModel(in, hero, dst, log) // other skins that wear the target's model (sharedmodel.go)
 	}
 	if setup > 0 {
 		log("  Kept the target skin's own blueprints and sequences (%d file(s)); swapping them crashes the game", setup)
