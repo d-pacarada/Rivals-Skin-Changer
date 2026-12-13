@@ -27,6 +27,10 @@ func focusWindow() {
 	if tbHwnd == 0 {
 		return
 	}
+	if tray.shown { // hidden while the game runs
+		postMessageW.Call(tbHwnd, wmTrayOpen, 0, 0)
+		return
+	}
 	if r, _, _ := isIconic.Call(tbHwnd); r != 0 {
 		showWindow.Call(tbHwnd, 9) // SW_RESTORE
 	}

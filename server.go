@@ -61,6 +61,17 @@ func jlog(f string, a ...any) {
 	logf("    %s", line)
 }
 
+// jlogBlock adds lines to the task's log in one piece (other builds' lines don't get between).
+func jlogBlock(lines []string) {
+	if len(lines) == 0 {
+		return
+	}
+	job.Lock()
+	job.lines = append(job.lines, lines...)
+	job.Unlock()
+	logf("    %s", strings.Join(lines, "\n    "))
+}
+
 func startJob(title string, fn func() error) error {
 	job.Lock()
 	if job.running {
@@ -235,9 +246,7 @@ func buildSwaps(paks string, list []Swap, stop func() bool) (failed, stopped int
 				}
 				lines := buf
 				mu.Unlock()
-				for _, l := range lines {
-					jlog("%s", l)
-				}
+				jlogBlock(lines) // a build's lines stay together
 				withState(func(s *State) {
 					for i := range s.Swaps {
 						if s.Swaps[i].ID == built.ID {
@@ -724,7 +733,7 @@ func statusPayload() map[string]any {
 		"paks":      paks, "found": found, "aes": s.AES, "running": gameRunning(), "updating": gameUpdating(), "bypass": bypass,
 		"fp": fp, "rebuild": rebuild, "swaps": s.Swaps, "profiles": s.Profiles, "modsFP": modsFP,
 		"dataDir": dataDir, "held": heldList(), "heldNote": note, "heldSeq": noteSeq, "crash": crash, "patch": s.Patch,
-		"job": jobNow, "nexus": nexusStatus(s),
+		"job": jobNow, "nexus": nexusStatus(s), "app": appUpdateStatus(s), "onGameStart": s.OnGameStart,
 	}
 }
 
@@ -1594,6 +1603,65 @@ func routes() *http.ServeMux {
 		}
 		writeJSON(w, map[string]string{"user": user})
 	}))
+	// what the window does when the game starts (tray_windows.go)
+	mux.HandleFunc("/api/settings/game-start", auth(func(w http.ResponseWriter, r *http.Request) {
+		var in struct{ Value string }
+		if err := readBody(r, &in); err != nil {
+			fail(w, err)
+			return
+		}
+		switch in.Value {
+		case "", "minimize", "none":
+		default:
+			fail(w, fmt.Errorf("unknown choice %q", in.Value))
+			return
+		}
+		withState(func(s *State) { s.OnGameStart = in.Value })
+		writeJSON(w, map[string]bool{"ok": true})
+	}))
+	// updating the app itself (updater.go)
+	mux.HandleFunc("/api/update/check", auth(func(w http.ResponseWriter, r *http.Request) {
+		refreshAppUpdate()
+		appUpdate.Lock()
+		e := appUpdate.err
+		appUpdate.Unlock()
+		out := appUpdateStatus(State{}) // a version skipped earlier still shows when asked
+		out["error"] = e
+		writeJSON(w, out)
+	}))
+	mux.HandleFunc("/api/update/skip", auth(func(w http.ResponseWriter, r *http.Request) {
+		var in struct{ Version string }
+		if err := readBody(r, &in); err != nil {
+			fail(w, err)
+			return
+		}
+		withState(func(s *State) { s.SkipUpdate = in.Version })
+		logf("Update to version %s skipped", in.Version)
+		writeJSON(w, map[string]bool{"ok": true})
+	}))
+	mux.HandleFunc("/api/update/install", auth(func(w http.ResponseWriter, r *http.Request) {
+		appUpdate.Lock()
+		u := appUpdate.found
+		appUpdate.Unlock()
+		if u == nil {
+			fail(w, errors.New("there's no update to install"))
+			return
+		}
+		err := startJob("Updating Rivals Skin Changer to version "+u.Version, func() error {
+			exe, err := installAppUpdate(u)
+			if err != nil {
+				return err
+			}
+			jlog("Version %s is in place. Restarting…", u.Version)
+			go restartInto(exe)
+			return nil
+		})
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, map[string]bool{"ok": true})
+	}))
 	// the newest log, for Settings > Logs > Copy log
 	mux.HandleFunc("/api/logs", auth(func(w http.ResponseWriter, r *http.Request) {
 		text, path := recentLog(2 << 20)
@@ -1802,6 +1870,8 @@ func main() {
 		return
 	}
 	initLog() // from here a crash anywhere also lands in the log
+	removeOldExe()
+	go watchAppUpdates()
 	loadListCache()
 	loadSkinNames()
 	resetPortraitCacheIfOld()

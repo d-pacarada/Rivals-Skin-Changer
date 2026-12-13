@@ -304,13 +304,16 @@ code{font-family:Consolas,monospace;font-size:12px;color:#d4d4d4;overflow-wrap:a
     <div class="row"><button class="btn" id="scanGame">Scan game for new skins</button><button class="btn" id="retryPortraits">Retry missing portraits</button>
       <input class="inp" id="diagId" placeholder="Skin ID" style="width:120px" aria-label="Skin ID for portrait check"><button class="btn" id="diag">Test portrait</button></div>
     <pre id="diagOut" class="sub" style="white-space:pre-wrap;margin:10px 0 0"></pre></div>
+  <div class="card"><h2>While you play</h2>
+    <p class="mute" style="margin:0 0 10px">When Marvel Rivals starts, the app gets out of the way and comes back when the game closes. It keeps working while hidden, so changes waiting for the game to close still happen.</p>
+    <label class="lbl" style="max-width:420px">When the game starts<select class="inp" id="onGameStart"><option value="">Hide to the notification area, by the clock</option><option value="minimize">Minimize to the taskbar</option><option value="none">Keep the window open</option></select></label></div>
   <div class="card"><h2>Logs</h2>
     <p class="mute" style="margin:0 0 10px">The app writes what it does to a log, one file a day, kept for 14 days: tasks, errors and crashes. If something goes wrong, copy the log and send it with your report. Your Nexus key and Windows user name are left out.</p>
     <div class="row"><button class="btn" id="openLogs">Open logs folder</button><button class="btn" id="copyLog">Copy log</button></div></div>
   <div class="card"><h2>About</h2>
     <p class="mute" style="margin:0 0 8px">Rivals Skin Changer changes how skins look on your PC only. Other players don't see it, and nothing is unlocked on your account. Modding game files breaks NetEase's terms of service, so there is some risk to your account.</p>
     <p class="sub" style="margin:0">Includes retoc (MIT, Truman Kilen and Archengius), go-webview2 (MIT, John Chadwick), go-winloader (ISC). The mod .pak layout follows repak-rivals (MIT or Apache-2.0, natimerry). Skin names from the Marvel Rivals Wiki. Not affiliated with Marvel or NetEase.</p>
-    <div class="row" style="margin-top:10px"><button class="btn sm" id="openData">Open app data folder</button></div></div>
+    <div class="row" style="margin-top:10px"><button class="btn sm" id="openData">Open app data folder</button><button class="btn sm" id="checkUpdate">Check for updates</button><span class="sub" id="appVer"></span></div></div>
 </div></section>
 </main>
 
@@ -1350,7 +1353,8 @@ function frameViewer(kind) {
 document.querySelector('.vtools').addEventListener('click', e => { const b = e.target.closest('[data-frame]'); if (b) frameViewer(b.dataset.frame); });
 // one loop for turning and animating, while either is on and the viewer is open
 function viewerTick(t) {
-  if (!(V.spin || V.playing) || !$('viewerBg').classList.contains('on')) { V.ticking = false; V.tickT = null; return; }
+  // stops while the viewer is closed, and while the game runs (it would take the game's GPU time)
+  if (!(V.spin || V.playing) || !$('viewerBg').classList.contains('on') || S.running) { V.ticking = false; V.tickT = null; return; }
   const dt = V.tickT != null ? Math.min(50, t - V.tickT) : 0;
   V.tickT = t;
   if (V.spin) V.yaw -= dt * 0.0006;
@@ -1434,11 +1438,43 @@ function checkBadges(m, byKey) {
   const files = (n, w) => `${n} file${n > 1 ? 's' : ''}${w ? ' ' + w : ''}`;
   if (c && c.err) out.push(`<span class="badge b-warn" title="${esc(c.err)}">Couldn't check</span>`);
   else if (c && (c.lost || []).length) out.push(`<span class="badge b-bad" title="The game no longer has ${files(c.lost.length)} it uses or replaces (${esc(c.lost.slice(0, 4).map(base).join(', '))}), and no new place for ${c.lost.length > 1 ? 'them' : 'it'} could be found. Look for an updated version of the mod.">Needs a new version</span>`);
-  else if (c && c.from) out.push(`<span class="badge b-ok" title="Made by the app from ${esc((byKey[c.from] || {}).name || c.from)} after the game update moved ${files(Object.keys(c.moves || {}).length)} it replaces: ${esc(Object.entries(c.moves || {}).map(([a, b]) => base(a) + ' → ' + base(b)).join(', '))}${(c.notes || []).length ? '. Note: ' + esc(c.notes.join('; ')) : ''}">Updated for the game update</span>`);
+  else if (c && c.from) out.push(`<span class="badge b-ok" title="${esc(fixedText(c, byKey))}">Updated for the game</span>`);
   else if (c && c.updated) out.push(`<span class="badge b-info" title="The game update moved ${files(Object.keys(c.moves || {}).length)} it replaces, so the app made an updated copy (${esc((byKey[c.updated] || {}).name || c.updated)}) and turned this one off.">Replaced by its updated copy</span>`);
+  else if (c && (c.optional || []).length) out.push(`<span class="badge b-info" title="The game no longer has ${c.optional.length} of its bump or shading map${c.optional.length > 1 ? 's' : ''} (${esc(c.optional.slice(0, 4).map(base).join(', '))}). The model still looks right, a little flatter. Details lists them for the mod's maker.">Minor differences</span>`);
   else if (c && c.covered) out.push(`<span class="badge b-info" title="The game update moved the files it replaces. ${esc(c.covered)} already replaces them at their new place, so this one isn't needed for them any more.">Covered by another mod</span>`);
   else if (m.patchCount) out.push(`<span class="badge b-tag" title="The last game update changed ${files(m.patchCount)} this mod replaces (${esc((m.patchSample || []).map(base).join(', '))}${m.patchCount > (m.patchSample || []).length ? '…' : ''}). ${c ? 'Everything it replaces and uses is still where the game looks for it, and it loads.' : !m.enabled ? 'It\'s off: it gets checked against the new version when you turn it on.' : 'It gets checked against the new version once the game is closed.'}">Changed by the update${c ? ' · still loads' : ''}</span>`);
   return out;
+}
+// what an updated copy was made from and how
+function fixedText(c, byKey) {
+  const base = p => p.split('/').pop(), n = o => Object.keys(o || {}).length, parts = [];
+  if (n(c.moves)) parts.push(`moved ${n(c.moves)} file(s) the game moved: ${Object.entries(c.moves).map(([a, b]) => base(a) + ' → ' + base(b)).join(', ')}`);
+  if (n(c.patched)) parts.push(`kept ${n(c.patched)} texture(s) whose new place the game shares between skins where they were, and pointed the skin's own materials at them (${Object.values(c.patched).flat().map(base).join(', ')}), so other skins keep the game's`);
+  return `Made by the app from ${(byKey[c.from] || {}).name || c.from} after the game update: ${parts.join('; ') || 'no changes needed'}.${(c.notes || []).length ? ' Note: ' + c.notes.join('; ') : ''}`;
+}
+// the whole check, as text for the mod's maker
+function checkReport(m, byKey) {
+  const c = m.check || {}, base = p => p.split('/').pop(), L = [`${m.name} (${m.stem})`, `Checked by Rivals Skin Changer ${(S.app || {}).version || ''} against the game files ${c.fp || '?'}`];
+  const sec = (title, rows) => { if (rows.length) { L.push('', title); rows.forEach(r => L.push('  ' + r)); } };
+  if (c.err) sec('Couldn\'t check:', [c.err]);
+  if (c.from) sec('Updated copy:', [fixedText(c, byKey)]);
+  sec('Moved by the game (the updated copy has them at the new place):', Object.entries(c.moves || {}).map(([a, b]) => `${a} -> ${b}`));
+  sec('Now shared by several skins (kept where they were; these materials of the skin point at them):', Object.entries(c.patched || {}).map(([a, mats]) => `${a} (the game uses ${(c.shared || {})[a]}): ${mats.map(base).join(', ')}`));
+  sec('Gone from the game, no new place found (for the mod\'s maker to fix):', c.lost || []);
+  sec('Bump or shading maps gone (the model still looks right):', c.optional || []);
+  sec('Same as the game\'s own (nothing to fix):', c.same || []);
+  sec('Skeleton:', (c.skel || []).map(i => `${base(i.pkg)}: ${i.kind}, ${i.count} bone(s): ${i.bones.join(', ')}${i.count > i.bones.length ? ' …' : ''}`));
+  if (!c.from) sec('Notes:', c.notes || []);
+  return L.join('\n');
+}
+const hasReport = m => { const c = m.check; return !!c && !!(c.err || c.from || c.updated || Object.keys(c.moves || {}).length || Object.keys(c.patched || {}).length || (c.lost || []).length || (c.optional || []).length || (c.same || []).length || (c.skel || []).length); };
+function reportBox(m, byKey) {
+  const text = checkReport(m, byKey);
+  modal(`<h2 id="mTitle">${esc(m.name)}: what the check found</h2>
+    <pre class="sub" style="white-space:pre-wrap;max-height:50vh;overflow:auto;margin:0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;font-size:12px">${esc(text)}</pre>
+    <div class="row" style="justify-content:flex-end;gap:8px"><button class="btn" id="mNo">Close</button><button class="btn primary" id="rCopy">Copy details</button></div>`);
+  $('mNo').onclick = closeModal;
+  $('rCopy').onclick = run(async () => { await copyText(text); toast('Copied. Send it to the mod\'s maker, or keep it for your notes'); });
 }
 // what the skeleton check found
 function skelBadges(m) {
@@ -1457,7 +1493,7 @@ function nexusBadges(m) {
   if (n.newer) return [`<span class="badge b-warn link" data-nexus="${esc(m.key)}" title="Its Nexus page was updated${when ? ' on ' + when : ''}, after you installed it (version ${esc(n.latest || '?')}). Click to open its page.">Updated on Nexus</span>`];
   return [];
 }
-const modBad = m => m.enabled && ((m.conflicts || []).length || m.load || m.encrypted || m.soundHeavy || (m.check && ((m.check.lost || []).length || m.check.err)) || (m.sound && !galactaReady()));
+const modBad = m => m.enabled && ((m.conflicts || []).length || m.load || m.encrypted || (m.risk || []).length || m.soundHeavy || (m.check && ((m.check.lost || []).length || m.check.err)) || (m.sound && !galactaReady()));
 function modMatch(m) {
   if (MF.hero && !modHeroes(m).includes(MF.hero)) return false;
   if (MF.kind && !modKinds(m).includes(MF.kind)) return false;
@@ -1514,6 +1550,7 @@ function renderMods() {
     else if (m.load === 'fix') badges.push(`<button class="badge b-bad" data-fix="${esc(m.key)}" title="Its .pak is the kind the game skips since the September 2026 update, so it shows the normal skin. Click to fix it (only the small .pak is rewritten).">Won't load · Fix</button>`);
     else if (m.load === 'repack') badges.push('<span class="badge b-bad" title="Its .pak is the kind the game skips, and it has files inside, so it can\'t be fixed here. Repack it with Repak Rivals or get an updated version.">Won\'t load</span>');
     if (m.encrypted) badges.push('<span class="badge b-warn" title="Encrypted mod. Since Season 11 the game\'s anti-cheat reports encrypted mods. Repak Rivals can decrypt it (right-click it, Decrypt mod).">Encrypted</span>');
+    if ((m.risk || []).length) badges.push(`<span class="badge b-bad" title="${esc('It ' + m.risk.join(' and ') + '. The game\'s anti-cheat checks map and camera files, so playing with this mod on can get your account flagged. For example: ' + (m.riskSample || []).join(', '))}">Ban risk</span>`);
     badges.push(...checkBadges(m, byKey));
     badges.push(...skelBadges(m));
     badges.push(...nexusBadges(m));
@@ -1525,12 +1562,13 @@ function renderMods() {
       <span class="sub" style="font-size:13px">${sk}</span>
       <span class="row" style="gap:4px">${badges.join('')}</span>
       <span class="sub">${fmtSize(m.size)}</span>
-      <div class="acts-r"><button class="btn sm" data-edit="${esc(m.key)}">Edit</button><button class="btn sm danger" data-del="${esc(m.key)}">Delete</button></div></div>`;
+      <div class="acts-r">${hasReport(m) ? `<button class="btn sm" data-report="${esc(m.key)}">Details</button>` : ''}<button class="btn sm" data-edit="${esc(m.key)}">Edit</button><button class="btn sm danger" data-del="${esc(m.key)}">Delete</button></div></div>`;
   }).join('');
 }
 $('modList').onclick = run(async e => {
-  const t = e.target.closest('[data-tog],[data-edit],[data-del],[data-fix],[data-sound],[data-gal],[data-nexus]'); if (!t) return;
-  const m = MODS.find(x => x.key === (t.dataset.tog || t.dataset.edit || t.dataset.del || t.dataset.fix || t.dataset.sound || t.dataset.gal || t.dataset.nexus));
+  const t = e.target.closest('[data-tog],[data-edit],[data-del],[data-fix],[data-sound],[data-gal],[data-nexus],[data-report]'); if (!t) return;
+  const m = MODS.find(x => x.key === (t.dataset.tog || t.dataset.edit || t.dataset.del || t.dataset.fix || t.dataset.sound || t.dataset.gal || t.dataset.nexus || t.dataset.report));
+  if (t.dataset.report) { const byKey = Object.fromEntries(MODS.map(x => [x.key, x])); reportBox(m, byKey); return; }
   if (t.dataset.gal) { await galactaBox(`${m.name} is a sound mod.`); return; }
   if (t.dataset.sound) {
     toast('Repacking ' + m.name + '…');
@@ -1612,6 +1650,7 @@ $('profList').onclick = run(async e => {
 // ---- settings ----
 function renderSettings() {
   renderNexus();
+  if (document.activeElement !== $('onGameStart')) $('onGameStart').value = S.onGameStart || '';
   if (document.activeElement !== $('paks')) $('paks').value = S.paks || '';
   if (document.activeElement !== $('aes')) $('aes').value = S.aes || '';
   const b = S.bypass || {};
@@ -1663,6 +1702,7 @@ $('retryPortraits').onclick = run(async () => { await api('/api/portrait/retry',
 $('diag').onclick = run(async () => { const id = $('diagId').value.trim(); if (!/^\d{7}$/.test(id)) throw new Error('Type a 7-digit skin ID'); $('diagOut').textContent = 'Testing the best picture files for ' + id + '…'; const r = await api('/api/portrait/test?id=' + id); $('diagOut').textContent = r.lines.join('\n'); renderRows(); });
 $('openData').onclick = () => api('/api/open?what=data');
 $('openLogs').onclick = () => api('/api/open?what=logs');
+$('onGameStart').onchange = run(async () => { await api('/api/settings/game-start', { value: $('onGameStart').value }); S.onGameStart = $('onGameStart').value; toast('Saved'); });
 $('copyLog').onclick = run(async () => {
   const r = await api('/api/logs');
   if (!r.text) { toast('Nothing in today\'s log yet'); return; }
@@ -2125,7 +2165,30 @@ function renderPatch() {
   $('patchOk').onclick = run(async () => { S = await api('/api/patch/dismiss', {}); refreshAll(); });
   if ($('patchShow')) $('patchShow').onclick = () => { MF.q = MF.hero = MF.kind = ''; MF.state = 'patch'; $('mQ').value = ''; show('mods'); renderMods(); };
 }
-function refreshAll() { renderCrash(); renderPatch(); renderChips(); renderRows(); renderSwaps(); renderMods(); renderProfiles(); renderSettings(); }
+function refreshAll() { renderCrash(); renderPatch(); renderChips(); renderRows(); renderSwaps(); renderMods(); renderProfiles(); renderSettings(); offerUpdate(); if (!S.running) kickViewer(); }
+// ---- updating the app itself: a pop-up once per run when GitHub has a newer version ----
+let updateShown = '';
+function offerUpdate() {
+  const a = S.app || {}, u = a.update;
+  if ($('appVer')) $('appVer').textContent = 'Version ' + (a.version || '?');
+  if (!u || updateShown === u.version || $('modalBg').classList.contains('on') || (S.job && S.job.running)) return;
+  updateShown = u.version; updateBox(u);
+}
+function updateBox(u) {
+  modal(`<h2 id="mTitle">Version ${esc(u.version)} is out</h2>
+    <p class="mute" style="margin:0">You have version ${esc((S.app || {}).version)}. Would you like to update?</p>
+    ${u.notes ? `<div class="sub" style="white-space:pre-wrap;max-height:220px;overflow:auto;margin:0;padding:10px 12px;border:1px solid var(--line);border-radius:8px">${esc(u.notes)}</div>` : ''}
+    <p class="sub" style="margin:0">Updating downloads the new version from GitHub, checks it against the release's checksum and restarts the app. Your swaps, mods and settings stay as they are.</p>
+    <div class="row" style="justify-content:space-between"><button class="btn" id="upSkip">Skip this version</button><span class="row" style="gap:8px"><button class="btn" id="upLater">Later</button><button class="btn primary" id="upGo">Update now</button></span></div>`);
+  $('upLater').onclick = closeModal;
+  $('upSkip').onclick = run(async () => { await api('/api/update/skip', { version: u.version }); closeModal(); toast('Skipped version ' + u.version + '. Settings > About can still update to it.', false, 5000); });
+  $('upGo').onclick = run(async () => { closeModal(); await api('/api/update/install'); openJob('Updating to version ' + u.version); });
+}
+$('checkUpdate').onclick = run(async () => {
+  const r = await api('/api/update/check');
+  if (r.update) { updateShown = r.update.version; updateBox(r.update); return; }
+  toast(r.error ? 'Couldn\'t check: ' + r.error : 'You have the latest version (' + r.version + ')', !!r.error, 5000);
+});
 async function loadGameSkins(build) {
   try { const r = await api('/api/gameskins' + (build ? '?build=1' : '')); addGameSkins(r); fillHeroes(); renderRows(); } catch (e) {}
 }

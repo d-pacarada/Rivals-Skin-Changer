@@ -472,7 +472,8 @@ func maybeReconcile(s State, found bool, inputs string) {
 	}
 	redo, fp, build := reconcileWork(s)
 	gfp := gameFingerprint(s.Paks)
-	modsFor := gfp + inputs[strings.LastIndex(inputs, "|"):] // the game version and the mods there are
+	// the game version, the mods there are, and how the check works (a better check looks again)
+	modsFor := gfp + inputs[strings.LastIndex(inputs, "|"):] + fmt.Sprintf("|v%d", modCheckVersion)
 	checkMods := gfp != "" && (s.ModsCheckedFP != gfp || s.ModsCheckedFor != modsFor)
 	if !build && len(redo) == 0 && !checkMods {
 		return

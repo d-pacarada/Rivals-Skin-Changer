@@ -34,6 +34,11 @@ type State struct {
 	ModMeta  map[string]ModMeta `json:"modMeta"`
 	Profiles []Profile          `json:"profiles"`
 	SeenFP   string             `json:"seenFp"`
+	// the app version whose update pop-up the user chose to skip
+	SkipUpdate string `json:"skipUpdate,omitempty"`
+	// what the window does when the game starts: "" (to the notification area), "minimize" or "none"
+	OnGameStart string `json:"onGameStart,omitempty"`
+	TrayTold    bool   `json:"trayTold,omitempty"` // the note on the icon was shown once
 	// the last game crash the user has seen (its report's folder and time)
 	CrashSeen string `json:"crashSeen,omitempty"`
 	// the game's containers when last looked (a change is a game update), and that update

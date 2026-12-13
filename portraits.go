@@ -400,6 +400,7 @@ func PrefetchPortraits(paks string, r Retoc) {
 		prefetch.Unlock()
 		close(done)
 	}()
+	waitForGameClosed() // reading every portrait takes the processor for minutes
 	g, err := LoadGameIndex(paks, r, true)
 	if err != nil || g == nil {
 		return
@@ -421,6 +422,7 @@ func PrefetchPortraits(paks string, r Retoc) {
 			return
 		}
 		defer os.RemoveAll(tmp)
+		waitForGameClosed()
 		if err := r.ToLegacy(paks, tmp, "/UI/Textures/Item/Skin/item_skin_"); err != nil {
 			return
 		}
@@ -446,7 +448,11 @@ func PrefetchPortraits(paks string, r Retoc) {
 				}
 			}()
 		}
+		n := 0
 		for id := range want {
+			if n++; n%16 == 0 {
+				waitForGameClosed()
+			}
 			ids <- id
 		}
 		close(ids)
@@ -571,4 +577,12 @@ func makePortraits(batch map[string][]chan bool, get func() (string, Retoc)) map
 		}
 	}
 	return res
+}
+
+// waitForGameClosed holds background work (like reading every portrait) while the game runs,
+// so it doesn't take the game's processor time.
+func waitForGameClosed() {
+	for gameRunning() {
+		time.Sleep(5 * time.Second)
+	}
 }

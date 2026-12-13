@@ -82,6 +82,9 @@ func frameHeight(hwnd uintptr) int32 {
 }
 
 func titleBarProc(hwnd, msg, wparam, lparam uintptr) uintptr {
+	if trayProc(msg, wparam, lparam) {
+		return 0
+	}
 	switch msg {
 	case wmNcCalcSize:
 		if wparam != 0 {

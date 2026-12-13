@@ -37,13 +37,15 @@ type Mod struct {
 	ChainSkins []string `json:"chainSkins"`         // skins whose swappable parts (not just textures/materials) it changes
 	Conflicts  []string `json:"conflicts"`          // other mod keys that change the same files
 	Listed     bool     `json:"listed"`
-	Load       string   `json:"load"`       // "" loads, "fix" companion .pak needs rewriting, "repack" can't be fixed here
-	GalactaOff bool     `json:"galactaOff"` // Project Galacta converted it and turned this copy off (.bak_repak)
-	Kind       string   `json:"kind"`       // "", "galacta" (Project Galacta itself) or "galactaSkin" (a Galacta-converted skin)
-	GalactaFor []string `json:"galactaFor"` // skins a Galacta-converted mod is listed under in Galacta's in-game menu
-	Encrypted  bool     `json:"encrypted"`  // encrypted .utoc: Season 11 anti-cheat reports these
-	Sound      bool     `json:"sound"`      // a mod with sound banks (they load only with Galacta)
-	SoundSkins []string `json:"soundSkins"` // skins whose effect/lobby sound banks it changes (bnk_sfx_1048001 -> 1048001)
+	Load       string   `json:"load"`                 // "" loads, "fix" companion .pak needs rewriting, "repack" can't be fixed here
+	GalactaOff bool     `json:"galactaOff"`           // Project Galacta converted it and turned this copy off (.bak_repak)
+	Kind       string   `json:"kind"`                 // "", "galacta" (Project Galacta itself) or "galactaSkin" (a Galacta-converted skin)
+	GalactaFor []string `json:"galactaFor"`           // skins a Galacta-converted mod is listed under in Galacta's in-game menu
+	Encrypted  bool     `json:"encrypted"`            // encrypted .utoc: Season 11 anti-cheat reports these
+	Risk       []string `json:"risk,omitempty"`       // why the game may treat it as cheating (banrisk.go)
+	RiskSample []string `json:"riskSample,omitempty"` // a few of those files
+	Sound      bool     `json:"sound"`                // a mod with sound banks (they load only with Galacta)
+	SoundSkins []string `json:"soundSkins"`           // skins whose effect/lobby sound banks it changes (bnk_sfx_1048001 -> 1048001)
 	soundPak   string   // the .pak with its sound banks
 	SoundVoice bool     `json:"soundVoice"` // ... voice lines
 	SoundHeavy bool     `json:"soundHeavy"` // ... with a bank far bigger than the game's: it stalls the game
@@ -223,6 +225,18 @@ func ScanMods(paks string, r Retoc, list bool) []*Mod {
 	scanRoot(modsDir(paks), true, all)
 	scanRoot(disabledDir(paks), false, all)
 	s := snapshot()
+	defer func() { // map and camera files, in old-format paks too
+		for _, m := range all {
+			if m.utoc != "" || m.Kind == "galacta" {
+				continue
+			}
+			for _, f := range m.files {
+				if strings.EqualFold(filepath.Ext(f), ".pak") && strings.TrimSpace(s.AES) != "" {
+					m.Risk, m.RiskSample = pakRisk(f, s.AES)
+				}
+			}
+		}
+	}()
 	gfp := gameFingerprint(paks)
 	owner := map[string][]string{}
 	for k, m := range all {
@@ -302,6 +316,7 @@ func ScanMods(paks string, r Retoc, list bool) []*Mod {
 		}
 		m.Listed = true
 		m.What = modWhat(paths)
+		m.Risk, m.RiskSample = banRisk(paths)
 		m.pkgs = gamePackages(paths)
 		if h := patchHitFor(m); h != nil {
 			m.PatchCount, m.PatchSample = h.Count, h.Sample

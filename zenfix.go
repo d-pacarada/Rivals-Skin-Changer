@@ -801,9 +801,28 @@ type modChunk struct {
 	hash  bool // the .utoc keeps its BLAKE3 hash
 }
 
+// patchPkg is a game package added to a mod's container (modfix's skin-precise fixes: a
+// skin's material pointed at the mod's file).
+type patchPkg struct {
+	path    string   // its /Game path, as the game has it
+	data    []byte   // its export data
+	imports []uint64 // the packages it imports, as its store entry lists them
+	shaders []byte   // its shader map hashes, as stored
+}
+
+// containerPath is where a /Game package's .uasset goes in a container mounted at mount.
+func containerPath(mount, pkg string) (string, bool) {
+	full := "../../../Marvel/Content/" + strings.TrimPrefix(pkg, "/Game/") + ".uasset"
+	if !strings.HasPrefix(full, mount) {
+		return "", false
+	}
+	return full[len(mount):], true
+}
+
 // moveInContainer writes a copy of a mod's container (utoc) with packages moved
-// (old path -> new path) to outUtoc. It returns notes on what it had to choose.
-func moveInContainer(utoc string, moves map[string]string, outUtoc, cidName string) ([]string, error) {
+// (old path -> new path), and game packages added (extra), to outUtoc. It returns notes on
+// what it had to choose.
+func moveInContainer(utoc string, moves map[string]string, outUtoc, cidName string, extra ...patchPkg) ([]string, error) {
 	c, err := openContainer(utoc)
 	if err != nil {
 		return nil, err
@@ -972,7 +991,69 @@ func moveInContainer(utoc string, moves map[string]string, outUtoc, cidName stri
 		}
 		newFiles[np] = uint32(k)
 	}
+	// game packages added: a chunk, a store entry and a file each (before the header's chunk
+	// is written again below)
+	if len(extra) > 0 {
+		have := map[uint64]bool{}
+		for _, id := range hdr.ids {
+			have[id] = true
+		}
+		for _, x := range extra {
+			id := packageID(x.path)
+			if have[id] {
+				return nil, fmt.Errorf("it already has %s", path.Base(x.path))
+			}
+			name, ok := containerPath(mount, x.path)
+			if !ok {
+				return nil, fmt.Errorf("its files are mounted at %s, which %s can't go under", mount, path.Base(x.path))
+			}
+			mc := &modChunk{data: x.data, hash: true}
+			le.PutUint64(mc.id[:], id)
+			mc.id[11] = ioChunkExportBundleData
+			newFiles[name] = uint32(len(out))
+			out = append(out, mc)
+			hdr.ids = append(hdr.ids, id)
+			hdr.imports = append(hdr.imports, x.imports)
+			hdr.shaders = append(hdr.shaders, x.shaders)
+			have[id] = true
+		}
+		for _, ch := range out {
+			if ch.id[11] == ioChunkContainerHeader {
+				ch.data = hdr.bytes()
+			}
+		}
+	}
 	return notes, writeModContainer(c, out, mount, newFiles, outUtoc)
+}
+
+// pointMaterial is a game material's export data and imports with some of what it uses
+// pointed elsewhere (ren: package -> package).
+func pointMaterial(data []byte, imports []uint64, ren map[string]string) ([]byte, []uint64, error) {
+	ids := map[uint64]uint64{}
+	hashes := map[uint64]uint64{}
+	for from, to := range ren {
+		ids[packageID(from)] = packageID(to)
+		hashes[publicExportHash(path.Base(from))] = publicExportHash(path.Base(to))
+	}
+	imps := append([]uint64(nil), imports...)
+	slots := map[int]bool{}
+	for j, imp := range imps {
+		if n, ok := ids[imp]; ok {
+			imps[j] = n
+			slots[j] = true
+		}
+	}
+	if len(slots) != len(ren) {
+		return nil, nil, errors.New("it doesn't use every file it should be pointed away from")
+	}
+	d, err := retargetZenImports(data, slots, hashes)
+	if err != nil {
+		return nil, nil, err
+	}
+	if d, err = renameZenImportedNames(d, ren); err != nil {
+		return nil, nil, err
+	}
+	return d, imps, nil
 }
 
 // movedFile is a container file's new path when its package moved: "…/T_1048311_Body_D.ubulk"

@@ -35,7 +35,7 @@ const (
 
 // appVersionTag is the app's version. Release builds set it from the release's tag
 // (-ldflags "-X main.appVersionTag=61").
-var appVersionTag = "61"
+var appVersionTag = "62"
 
 var nexusAPI = "https://api.nexusmods.com/v1"
 

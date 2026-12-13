@@ -92,6 +92,8 @@ func runWindow(url string) {
 	defer w.Destroy()
 	w.SetSize(1100, 700, webview2.HintMin)
 	useCustomTitleBar(w)
+	startTray(uintptr(w.Window()))
+	defer hideTrayIcon()
 	w.Navigate(url)
 	w.Run()
 }
