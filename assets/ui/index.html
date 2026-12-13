@@ -22,6 +22,7 @@ button{cursor:pointer}
 .inp,select.inp{height:38px;border:1px solid var(--line2);border-radius:8px;background:var(--s2);padding:0 10px;outline:none}
 .inp:focus{border-color:var(--acc)}
 .badge{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:99px;white-space:nowrap}
+.warnline{margin:0;font-size:12px;line-height:1.5;padding:8px 10px;border-radius:8px;background:var(--warnbg);color:var(--warn)}
 .b-ok{background:var(--accbg);color:#4ade80}.b-warn{background:var(--warnbg);color:var(--warn)}.b-bad{background:var(--badbg);color:var(--bad)}.b-info{background:var(--infobg);color:var(--info)}.b-off{background:#1f1f1f;color:#cbd5e1}
 .mute{color:var(--mute)}.dim{color:var(--dim)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
@@ -537,23 +538,51 @@ function skinInfo(id) {
   const live = s => s.enabled && s.builtAt && s.stale !== 'missing';
   const asDst = S.swaps.find(s => s.dst === id && live(s));
   const asSrc = S.swaps.filter(s => s.src === id && live(s));
+  // a model swap shows on the skins that wear its target's model too, with their own colours
+  const via = asDst ? null : S.swaps.find(s => live(s) && s.src !== id && s.parts && s.parts.model && (s.alsoOn || []).includes(id));
+  out.via = via;
   for (const m of MODS) if (!m.isSwap && !m.galactaOff && (m.skins || []).includes(id)) out.mods.push(m);
   const conflict = out.mods.some(m => m.enabled && (m.conflicts || []).length);
   if (conflict) { out.status = 'Conflict'; out.cls = 'b-bad'; }
   else if (asDst) { out.status = needsRebuild(asDst) ? 'Rebuild' : 'Swapped'; out.cls = needsRebuild(asDst) ? 'b-warn' : 'b-ok'; }
+  else if (via) { out.status = 'Affected'; out.cls = 'b-warn'; }
   else if (out.mods.some(m => m.enabled)) { out.status = 'Modded'; out.cls = 'b-info'; }
   // turned-off mods don't change the skin in game, so they aren't listed here
   const on = out.mods.filter(m => m.enabled).map(m => m.name);
   const off = out.mods.length - on.length;
   let lead = '';
   if (asDst) lead = 'Shows ' + skinName(asDst.src);
-  else if (asSrc.length) lead = 'Shown on ' + asSrc.map(s => skinName(s.dst)).join(', ');
+  else if (via) lead = 'Shows ' + skinName(via.src) + ' (wears ' + skinName(via.dst) + '\'s model)';
+  if (!asDst && asSrc.length) lead = [lead, 'Shown on ' + asSrc.map(s => skinName(s.dst)).join(', ')].filter(Boolean).join(' · ');
   const modTxt = on.length === 0 ? '' : on.length === 1 ? on[0] : on.length + ' mods';
   out.text = [lead, modTxt].filter(Boolean).join(' · ') || (off ? off + ' mod' + (off > 1 ? 's' : '') + ' off' : 'None');
-  out.title = [lead, on.join('\n'), off ? off + ' turned off' : ''].filter(Boolean).join('\n');
+  const why = via ? `It has no model of its own and wears ${skinName(via.dst)}'s, so the swap on ${skinName(via.dst)} shows on it too, with its own colours. It may look broken.` : '';
+  out.title = [lead, why, on.join('\n'), off ? off + ' turned off' : ''].filter(Boolean).join('\n');
   return out;
 }
 const needsRebuild = s => !!(s.builtAt && s.stale);
+// the skins a swap also shows on: they wear its target's model (badge for the Swaps and Mods tabs)
+function alsoOnBadge(s) {
+  const l = s && s.enabled && s.parts && s.parts.model ? (s.alsoOn || []).filter(x => x !== s.src) : [];
+  if (!l.length) return '';
+  const t = `Also shows on ${l.map(skinName).join(', ')}: they wear ${skinName(s.dst)}'s model, so they show ${skinName(s.src)} too, with their own colours on it, and may look broken.`;
+  return `<span class="badge b-warn" title="${esc(t)}">Also on ${l.length} skin${l.length > 1 ? 's' : ''}</span>`;
+}
+// before building: the skins a swap onto the chosen skin would also show on
+const shareSeen = {};
+async function shareNoteFor(src) {
+  const el = $('shareNote'); if (!el) return;
+  const dst = $('dst').value, model = $('pM').checked, key = (S.fp || '') + '|' + dst;
+  const show = l => {
+    if ($('shareNote') !== el || $('dst').value !== dst || sel !== src) return;
+    l = l.filter(x => x !== src);
+    el.hidden = !(model && l.length);
+    if (!el.hidden) el.textContent = `Also shows on ${l.map(skinName).join(', ')}: they wear ${skinName(dst)}'s model, so they'll show ${skinName(src)} too, with their own colours on it, and may look broken.`;
+  };
+  if (!S.found) return show([]);
+  if (shareSeen[key]) return show(shareSeen[key]);
+  try { const r = await api('/api/skins/shares?skin=' + dst); shareSeen[key] = r.skins || []; show(shareSeen[key]); } catch (e) { show([]); }
+}
 
 // ---- skins view ----
 function fillHeroes() {
@@ -580,7 +609,7 @@ function visibleSkins() {
     list.push(id);
   }
   list.sort();
-  if (filter !== 'All') list = list.filter(id => { const i = skinInfo(id); return filter === 'Swapped' ? (i.status === 'Swapped' || i.status === 'Rebuild') : filter === 'Modded' ? i.mods.some(m => m.enabled) : i.status === 'Conflict'; });
+  if (filter !== 'All') list = list.filter(id => { const i = skinInfo(id); return filter === 'Swapped' ? (i.status === 'Swapped' || i.status === 'Rebuild') : filter === 'Modded' ? i.mods.some(m => m.enabled) : i.status === 'Conflict' || i.status === 'Affected'; });
   return list;
 }
 function renderRows() {
@@ -630,8 +659,10 @@ function renderDetail() {
   if (base) for (const m of MODS) if (m.enabled && !m.isSwap && !m.galactaOff && (m.chainSkins || []).includes(base) && !chained.includes(m)) chained.push(m);
   d.innerHTML = `<div class="big">${portrait(sel)}<button class="btn sm view3d" id="view3d" title="See the skin's model as the game loads it now, with your mods and swaps"${!S.found ? ' disabled' : ''}>3D view</button></div>
     <div><h2 style="font-size:22px">${esc(skinName(sel))}</h2><div class="mute">${sel} · ${esc(h.n)}${skinSub(sel) ? ' · ' + esc(skinSub(sel)) : ''}</div></div>
+    ${i.via ? `<p class="warnline">Shows ${esc(skinName(i.via.src))} in game. ${esc(skinName(sel))} has no model of its own and wears ${esc(skinName(i.via.dst))}'s, so your swap on ${esc(skinName(i.via.dst))} shows on it too, with this skin's colours. It may look broken.</p>` : ''}
     <label class="lbl">Show it when I equip
       <select class="inp" id="dst">${others.map(x => `<option value="${x}"${x === def ? ' selected' : ''}>${isChroma[x] ? '\u00a0\u00a0\u00a0↳ ' : ''}${esc(skinName(x))} · ${x}</option>`).join('')}</select></label>
+    <p class="warnline" id="shareNote" hidden></p>
     <div class="parts">
       <label><input type="checkbox" id="pM" checked>Model</label>
       <label><input type="checkbox" id="pF" checked>FX</label>
@@ -641,6 +672,8 @@ function renderDetail() {
     <p class="sub" style="margin:0;font-size:12px;line-height:1.5">${chained.length ? `Includes ${chained.length} installed mod${chained.length > 1 ? 's' : ''}${base ? '' : ' on this skin'} (${esc(chained.map(m => m.name).join(', '))}). ` : ''}FX carries over the skin's ability effects, upgraded effects included, by changing the hero's Default effects: other skins of this hero that use those show them too. Sounds &amp; voice adds this skin's sounds and voice lines to the sound banks of the skin it shows on, where they play instead of that skin's (needs Project Galacta). Lobby look gives the skin its own lobby effects, lighting and MVP endings. Untick everything else for a sounds-only swap. Effects, animations and sounds are experimental: if they don't fit, only the model is swapped.</p>
     <button class="btn primary" id="build" style="height:48px;margin-top:auto"${!S.found ? ' disabled' : ''}>${existing ? 'Rebuild swap' : 'Build swap'}${waitWhen()}</button>`;
   $('view3d').onclick = () => openViewer(sel);
+  $('dst').onchange = $('pM').onchange = () => shareNoteFor(sel);
+  shareNoteFor(sel);
   $('build').onclick = run(async () => {
     const dst = $('dst').value;
     const parts = { model: $('pM').checked, fx: $('pF').checked, anims: $('pA').checked, sounds: $('pS').checked, noShow: !$('pL').checked };
@@ -1401,7 +1434,7 @@ function swapRow(s) {
   return `<div class="lrow sw-row">
       <div><div style="font-weight:600">${esc(nm(s.src))} <span class="mute">on</span> ${esc(nm(s.dst))}</div><div class="sub">${esc(hero)} · ${s.src} → ${s.dst}${(s.chained || []).length ? ' · with ' + esc(s.chained.join(', ')) : ''}${its && its.length ? ` · Its MVP: <button class="lnk" data-mvpgo="${s.src}">${esc(its.map(mvpName).join(', '))}</button>` : ''}</div></div>
       <span class="sub">${what}</span>
-      <span><span class="badge ${st[1]}">${st[0]}</span>${heldFor(s.id) ? ' <span class="badge b-warn" title="A change to it waits until you close the game">Waiting</span>' : ''}</span>
+      <span><span class="badge ${st[1]}">${st[0]}</span>${emote ? '' : ' ' + alsoOnBadge(s)}${heldFor(s.id) ? ' <span class="badge b-warn" title="A change to it waits until you close the game">Waiting</span>' : ''}</span>
       <span class="sub">${esc(s.report || '')}</span>
       <div class="acts-r"><button class="switch" role="switch" aria-checked="${!!s.enabled}" aria-label="Swap on" data-tog="${s.id}"${!s.builtAt ? ' disabled' : ''}></button>
         <button class="btn sm" data-rb="${s.id}">Rebuild</button><button class="btn sm danger" data-del="${s.id}">Delete</button></div></div>`;
@@ -1546,6 +1579,7 @@ function renderMods() {
     if (m.isSwap) badges.push(m.swapKind === 'emote' ? '<span class="badge b-ok" title="An emote swap built here (Emotes tab)">Emote swap</span>'
       : m.swapKind === 'mvp' ? '<span class="badge b-ok" title="An MVP swap built here (Emotes tab)">MVP swap</span>'
       : '<span class="badge b-ok" title="A skin swap built here (Swaps tab)">Skin swap</span>');
+    if (m.isSwap && m.swapKind !== 'emote' && m.swapKind !== 'mvp') { const b = alsoOnBadge(S.swaps.find(x => x.modStem === m.key)); if (b) badges.push(b); }
     const what = m.isSwap || m.kind === 'galacta' ? [] : (m.what || []).filter(w => !(m.sound && (w === 'Sounds' || w === 'Voice lines')));
     const tip = { Model: 'Changes models (meshes)', Textures: 'Changes textures or materials', Physics: 'Changes physics (hair, cloth, body movement)', Animations: 'Changes animations', Emote: 'Changes emotes', Effects: 'Changes visual effects', Sounds: 'Changes sounds', 'Voice lines': 'Changes voice lines', UI: 'Changes menus, icons or portraits', Map: 'Changes a map' };
     for (const w of what) badges.push(`<span class="badge b-tag" title="${tip[w] || ''}">${w}</span>`);

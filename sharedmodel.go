@@ -5,7 +5,8 @@ package main
 // she wears Default's model, with her materials swapped in by name). No file names the
 // model, and the game doesn't look for one in the skin's own folder (a copy put there by a
 // mod is not used: tested in game), so a swap onto Default shows on Will of Galacta too,
-// with her materials on the swapped model. noteSharedModel says so in the swap's log.
+// with her materials on the swapped model. noteSharedModel says so in the swap's log, and
+// sharedModelSkins tells the window (the Skins tab, the swap panel, the Mods tab).
 
 import (
 	"fmt"
@@ -13,6 +14,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
+	"time"
 )
 
 // skinModels answers which skin's model each of a hero's skins wears, from the game's own
@@ -166,7 +169,9 @@ func noteSharedModel(in BuildInput, hero, dst string, log Logger) {
 	set := map[string]bool{}
 	for _, lobby := range []bool{false, true} {
 		for _, s := range m.borrowers(dst, lobby) {
-			set[s] = true
+			if s != in.Swap.Src {
+				set[s] = true
+			}
 		}
 	}
 	if len(set) == 0 {
@@ -182,4 +187,46 @@ func noteSharedModel(in BuildInput, hero, dst string, log Logger) {
 	}
 	sort.Strings(names)
 	log("  Also shows on %d other skin(s) that wear this skin's model: %s. They put their own colours on it, so they may look broken.", len(names), strings.Join(names, ", "))
+}
+
+// sharedModelSkins lists the hero's other skins that wear skin's model or lobby model, from
+// the game's own files (nil when that can't be told). Kept per game version; a failure is
+// tried again after a minute.
+var shareCache = struct {
+	sync.Mutex
+	m map[string]shareEntry
+}{m: map[string]shareEntry{}}
+
+type shareEntry struct {
+	skins []string
+	at    time.Time
+	ok    bool
+}
+
+func sharedModelSkins(paks, skin string) []string {
+	if len(skin) != 7 {
+		return nil
+	}
+	key := gameFingerprint(paks) + "|" + skin
+	shareCache.Lock()
+	defer shareCache.Unlock()
+	if e, ok := shareCache.m[key]; ok && (e.ok || time.Since(e.at) < time.Minute) {
+		return e.skins
+	}
+	e := shareEntry{at: time.Now()}
+	if m, err := newSkinModels(paks, firstNonEmpty(retoc().AES, defaultAES), skin[:4]); err == nil {
+		set := map[string]bool{}
+		for _, lobby := range []bool{false, true} {
+			for _, s := range m.borrowers(skin, lobby) {
+				set[s] = true
+			}
+		}
+		for s := range set {
+			e.skins = append(e.skins, s)
+		}
+		sort.Strings(e.skins)
+		e.ok = true
+	}
+	shareCache.m[key] = e
+	return e.skins
 }

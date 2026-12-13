@@ -58,6 +58,9 @@ type Swap struct {
 	// animation's (its hands then reach what the animation holds; the face stays fitted)
 	Fit   string `json:"fit,omitempty"`
 	Stale string `json:"stale"` // "", "game" or "mods": why it needs a rebuild (computed)
+	// the hero's other skins that wear Dst's model, which a model swap shows on too, with
+	// their own colours on it (computed, sharedmodel.go)
+	AlsoOn []string `json:"alsoOn,omitempty"`
 }
 
 // (swapStem, in stems.go, names a swap's mod files. The _9999999_P ending is what every

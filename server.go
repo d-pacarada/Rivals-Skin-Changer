@@ -693,6 +693,13 @@ func statusPayload() map[string]any {
 	if s.Swaps == nil {
 		s.Swaps = []Swap{}
 	}
+	if found {
+		for i := range s.Swaps {
+			if sw := &s.Swaps[i]; sw.Kind == "" && sw.Parts.Model {
+				sw.AlsoOn = sharedModelSkins(paks, sw.Dst)
+			}
+		}
+	}
 	h := sha1.New()
 	for _, m := range mods {
 		fmt.Fprintf(h, "%s|%v|%d|%s|%v\n", m.Key, m.Enabled, m.Size, m.Load, m.GalactaOff)
@@ -1708,6 +1715,17 @@ func routes() *http.ServeMux {
 		writeJSON(w, map[string]bool{"ok": true})
 	}))
 	// the newest log, for Settings > Logs > Copy log
+	// the skins that wear a skin's model (a model swap onto it shows on them too)
+	mux.HandleFunc("/api/skins/shares", auth(func(w http.ResponseWriter, r *http.Request) {
+		s := snapshot()
+		out := []string{}
+		if id := r.URL.Query().Get("skin"); validPaks(s.Paks) && skinIDRe.MatchString(id) && len(id) == 7 {
+			if l := sharedModelSkins(s.Paks, id); l != nil {
+				out = l
+			}
+		}
+		writeJSON(w, map[string]any{"skins": out})
+	}))
 	mux.HandleFunc("/api/logs", auth(func(w http.ResponseWriter, r *http.Request) {
 		text, path := recentLog(2 << 20)
 		writeJSON(w, map[string]string{"text": text, "path": path})
