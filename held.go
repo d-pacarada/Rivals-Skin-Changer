@@ -227,6 +227,12 @@ func heldLabel(p string, body []byte) (label, key string) {
 		return "Fix " + modName(in.Key), in.Key
 	case "/api/mods/sound":
 		return "Repack " + modName(in.Key), in.Key
+	case "/api/mods/fix":
+		return "Fix " + modName(in.Key) + " for this game version", in.Key
+	case "/api/mods/undo-fix":
+		return "Undo the fix of " + modName(in.Key), in.Key
+	case "/api/mods/check":
+		return "Check your mods against this game version", ""
 	case "/api/mods/remove-all":
 		return "Turn off all mods", ""
 	case "/api/mods/install":

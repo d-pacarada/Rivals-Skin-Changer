@@ -41,7 +41,9 @@ type ModCheck struct {
 	// lost bump and shading maps (_N, _AO): the model still looks right without them
 	Optional []string `json:"optional,omitempty"`
 	// its files that look the same as the game's: nothing to fix there
-	Same    []string            `json:"same,omitempty"`
+	Same []string `json:"same,omitempty"`
+	// the user undid its updated copy: left as it is until the game changes again
+	Undone  bool                `json:"undone,omitempty"`
 	cands   map[string][]string // a lost file -> the game files that could be its new place
 	Updated string              `json:"updated,omitempty"` // the key of its updated copy
 	From    string              `json:"from,omitempty"`    // (an updated copy) the mod it was made from
@@ -627,8 +629,9 @@ func prevGameIDs(fp string) map[uint64]bool {
 
 // checkMods checks the installed mods against the game and updates those it can. It
 // returns what it found per mod key. prev: the last checks, by mod key; those already
-// made against this game version are kept unless all is set.
-func checkMods(paks string, prev map[string]ModCheck, all bool, log Logger) (map[string]ModCheck, error) {
+// made against this game version are kept unless all is set. only, when given, limits the
+// check to those mods, made again whatever was found before.
+func checkMods(paks string, prev map[string]ModCheck, all bool, log Logger, only ...string) (map[string]ModCheck, error) {
 	r := retoc()
 	r.Log = log
 	ids, err := gamePackageIDs(paks)
@@ -683,8 +686,15 @@ func checkMods(paks string, prev map[string]ModCheck, all bool, log Logger) (map
 	}
 	for _, m := range mods {
 		again := redo[m.Key] != ""
+		asked := contains(only, m.Key)
+		if len(only) > 0 && !asked {
+			continue
+		}
 		if !(m.Enabled || again) || m.IsSwap || !m.Listed || m.Kind != "" || m.Format != "current" || m.utoc == "" || isCopy[m.Key] {
 			continue
+		}
+		if w := prev[m.Key]; w.Undone && w.FP == fp && !asked {
+			continue // its fix was undone: not made again until the game changes
 		}
 		gone := 0
 		for _, p := range m.pkgs {
@@ -693,11 +703,11 @@ func checkMods(paks string, prev map[string]ModCheck, all bool, log Logger) (map
 			}
 		}
 		was := prev[m.Key]
-		if was.FP == fp && was.V == modCheckVersion && !all && !again {
+		if was.FP == fp && was.V == modCheckVersion && !all && !again && !asked {
 			continue // checked against this version already
 		}
 		skel := modSkeletonCheck(paks, snapshot().AES, m, gameSkel)
-		if gone == 0 && m.PatchCount == 0 && !again {
+		if gone == 0 && m.PatchCount == 0 && !again && !asked {
 			out[m.Key] = ModCheck{FP: fp, From: was.From, Skel: skel, V: modCheckVersion}
 			continue // nothing of it moved, nothing it replaces changed
 		}

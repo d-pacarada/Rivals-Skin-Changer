@@ -132,9 +132,9 @@ func refreshAppUpdate() {
 	appUpdate.found = u
 }
 
-// watchAppUpdates checks at start and then every updateEvery.
+// watchAppUpdates checks soon after start and then every updateEvery.
 func watchAppUpdates() {
-	time.Sleep(5 * time.Second)
+	time.Sleep(2 * time.Second)
 	for {
 		refreshAppUpdate()
 		time.Sleep(updateEvery)

@@ -77,6 +77,7 @@ main{flex:1;min-height:0;display:flex}
     <button role="tab" data-v="swaps">Swaps</button>
     <button role="tab" data-v="emotes">Emotes</button>
     <button role="tab" data-v="mods">Mods</button>
+    <button role="tab" data-v="fixer">Fixer</button>
     <button role="tab" data-v="profiles">Profiles</button>
     <button role="tab" data-v="settings">Settings</button>
   </nav>
@@ -154,6 +155,8 @@ main{flex:1;min-height:0;display:flex}
 .lrow:first-child{border-top:0}
 .sw-row{grid-template-columns:minmax(0,1.5fr) 150px 130px minmax(0,1.2fr) auto}
 .mod-row{grid-template-columns:52px minmax(0,1.4fr) minmax(0,1fr) 230px 76px auto}
+.fix-row{grid-template-columns:minmax(0,1fr) auto}
+.fix-row .sub{margin-top:3px}
 .mod-filters{display:flex;align-items:center;gap:10px;margin:14px 0 10px;flex-wrap:wrap}
 .mod-filters .inp{height:38px;width:auto;min-width:150px}
 .badge.b-tag{background:#1c1c1c;color:#d4d4d4;box-shadow:inset 0 0 0 1px #2e2e2e;font-weight:600}
@@ -275,6 +278,13 @@ code{font-family:Consolas,monospace;font-size:12px;color:#d4d4d4;overflow-wrap:a
   </div>
   <div class="list" id="modList"></div>
   <p class="sub" style="margin-top:10px">Turned-off mods are kept in <code id="disDir"></code>, outside the game's mods folder.</p>
+</div></section>
+
+<section class="view" id="v-fixer"><div class="page">
+  <div class="page-h"><h1>Fixer</h1><span class="mute" id="fixState"></span>
+    <div class="acts"><button class="btn" id="fixCheck" title="Check every downloaded mod against this game version now">Check now</button></div></div>
+  <p class="mute" style="margin:-4px 0 18px;max-width:780px">After a game update, the app checks your downloaded mods against the new game files once you close the game, and fixes the ones it can by itself: it makes an updated copy, turns it on and turns the original off. Your downloads are never changed, and Undo puts things back.</p>
+  <div id="fixList"></div>
 </div></section>
 
 <section class="view" id="v-profiles"><div class="page">
@@ -2090,7 +2100,7 @@ $('vBuild').onclick = run(async () => {
 });
 
 // ---- shell ----
-const TAB_ORDER = ['skins', 'swaps', 'emotes', 'mods', 'profiles', 'settings'];
+const TAB_ORDER = ['skins', 'swaps', 'emotes', 'mods', 'fixer', 'profiles', 'settings'];
 const calm = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 // move the green pill under the chosen tab (without sliding on first paint)
 function moveTabInd(instant) {
@@ -2116,6 +2126,7 @@ function show(v) {
       { duration: calm() ? 120 : 240, easing: 'cubic-bezier(.2,.8,.2,1)' });
   }
   if (v === 'mods') loadMods(true).then(renderMods).catch(() => {});
+  if (v === 'fixer') loadMods(true).then(renderFixer).catch(() => {});
   if (v === 'emotes') { loadEmotes(); loadMVPs(); }
   if (v === 'swaps' && S.found) loadMVPs();
 }
@@ -2165,7 +2176,64 @@ function renderPatch() {
   $('patchOk').onclick = run(async () => { S = await api('/api/patch/dismiss', {}); refreshAll(); });
   if ($('patchShow')) $('patchShow').onclick = () => { MF.q = MF.hero = MF.kind = ''; MF.state = 'patch'; $('mQ').value = ''; show('mods'); renderMods(); };
 }
-function refreshAll() { renderCrash(); renderPatch(); renderChips(); renderRows(); renderSwaps(); renderMods(); renderProfiles(); renderSettings(); offerUpdate(); if (!S.running) kickViewer(); }
+function refreshAll() { renderCrash(); renderPatch(); renderChips(); renderRows(); renderSwaps(); renderMods(); renderFixer(); renderProfiles(); renderSettings(); offerUpdate(); if (!S.running) kickViewer(); }
+// ---- the Fixer tab: what each game update broke, what the app fixed, and Undo ----
+function renderFixer() {
+  if (!$('fixList')) return;
+  const byKey = Object.fromEntries(MODS.map(x => [x.key, x])), base = p => p.split('/').pop();
+  const mc = S.modsChecked || {}, when = mc.at ? new Date(mc.at * 1000).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+  $('fixState').textContent = !S.found ? '' : mc.fp && mc.fp === S.fp ? `Checked against this game version${when ? ' on ' + when : ''}`
+    : S.running ? 'The game changed: your mods get checked when you close the game' : mc.fp ? 'The game changed: your mods get checked in a moment' : 'Not checked yet';
+  if (!S.found) { $('fixList').innerHTML = '<div class="list"><div class="empty">Set the game folder in Settings first.</div></div>'; return; }
+  const own = MODS.filter(m => !m.isSwap && m.kind !== 'galacta');
+  const fixed = own.filter(m => m.check && m.check.from);
+  const undone = own.filter(m => m.check && m.check.undone);
+  const failed = own.filter(m => m.check && m.check.err);
+  const broken = own.filter(m => m.enabled && m.check && !m.check.err && ((m.check.lost || []).length || (m.check.skel || []).length));
+  const minor = own.filter(m => m.enabled && m.check && !m.check.err && !(m.check.lost || []).length && (m.check.optional || []).length);
+  const risky = own.filter(m => m.enabled && (m.risk || []).length);
+  const shown = new Set([...fixed, ...undone, ...failed, ...broken, ...minor].map(m => m.key));
+  const fine = own.filter(m => m.enabled && m.check && !shown.has(m.key) && !m.check.updated);
+  const row = (m, what, acts) => `<div class="lrow fix-row"><div><div style="font-weight:600">${esc(m.name)}</div><div class="sub">${what}</div></div><div class="acts-r">${acts}</div></div>`;
+  const details = m => hasReport(m) ? `<button class="btn sm" data-report="${esc(m.key)}">Details</button>` : '';
+  const nexus = m => m.nexus && m.nexus.url ? `<button class="btn sm" data-nexus="${esc(m.key)}">Nexus page</button>` : '';
+  const group = (title, note, list, html) => list.length ? `<div class="page-h sec" style="margin-top:22px"><h2>${title}</h2><span class="mute">${list.length}</span></div>${note ? `<p class="sub" style="margin:-8px 0 10px">${note}</p>` : ''}<div class="list">${list.map(html).join('')}</div>` : '';
+  let out = '';
+  out += group('Fixed by the app', 'Updated copies the app made after a game update. Undo deletes the copy and turns the original back on.', fixed, m =>
+    row(m, esc(fixedText(m.check, byKey)), details(m) + `<button class="btn sm" data-undo="${esc(m.key)}">Undo</button>`));
+  out += group('Needs the mod\'s maker', 'The game dropped files these mods need, with no new place for them. Details lists them; send it to the mod\'s maker or look for an updated version.', broken, m => {
+    const c = m.check, bits = [];
+    if ((c.lost || []).length) bits.push(`${c.lost.length} file${c.lost.length > 1 ? 's' : ''} gone: ${esc(c.lost.slice(0, 3).map(base).join(', '))}${c.lost.length > 3 ? '…' : ''}`);
+    if ((c.skel || []).length) bits.push('its skeleton doesn\'t match the game\'s');
+    return row(m, bits.join(' · '), nexus(m) + details(m));
+  });
+  out += group('Couldn\'t check', '', failed, m => row(m, esc(m.check.err), details(m) + `<button class="btn sm" data-fixmod="${esc(m.key)}">Try again</button>`));
+  out += group('Fix undone', 'You undid the app\'s fix for these. They stay as they are until the next game update.', undone, m =>
+    row(m, 'Shows what the game update changed', details(m) + `<button class="btn sm" data-fixmod="${esc(m.key)}">Fix again</button>`));
+  out += group('Minor differences', 'Some bump or shading maps are gone. These still look right, a little flatter.', minor, m =>
+    row(m, `${m.check.optional.length} map${m.check.optional.length > 1 ? 's' : ''}: ${esc(m.check.optional.slice(0, 3).map(base).join(', '))}`, details(m)));
+  out += group('Ban risk', 'These change map or gameplay camera files, which the game\'s anti-cheat checks. Turning them off is the safe choice.', risky, m =>
+    row(m, esc(m.risk.join('; ')), `<button class="btn sm" data-tog="${esc(m.key)}">Turn off</button>`));
+  if (!out) out = `<div class="list"><div class="empty">${fine.length ? `All ${fine.length} checked mod${fine.length > 1 ? 's' : ''} fit this game version. Nothing to fix.` : 'Nothing to show yet. Check now looks through your mods.'}</div></div>`;
+  else if (fine.length) out += `<p class="sub" style="margin-top:16px">${fine.length} other mod${fine.length > 1 ? 's' : ''} fit this game version as they are.</p>`;
+  $('fixList').innerHTML = out;
+}
+$('fixList').onclick = run(async e => {
+  const t = e.target.closest('[data-report],[data-undo],[data-fixmod],[data-tog],[data-nexus]'); if (!t) return;
+  const key = t.dataset.report || t.dataset.undo || t.dataset.fixmod || t.dataset.tog || t.dataset.nexus, m = MODS.find(x => x.key === key);
+  const byKey = Object.fromEntries(MODS.map(x => [x.key, x]));
+  if (t.dataset.report) { reportBox(m, byKey); return; }
+  if (t.dataset.nexus) { api('/api/link?u=' + encodeURIComponent(m.nexus.url)); return; }
+  if (t.dataset.undo) {
+    const orig = (byKey[m.check.from] || {}).name || m.check.from;
+    if (!await confirmBox('Undo this fix?', `${m.name} will be deleted and ${orig} turned back on, so it shows what the game update changed again. The app won't fix it again until the next game update; Fix again redoes it any time.`, 'Undo fix')) return;
+    await api('/api/mods/undo-fix', { key: m.key }); toast('Fix undone: ' + orig + ' is back on');
+  }
+  if (t.dataset.fixmod) { await api('/api/mods/fix', { key: m.key }); S = await api('/api/status'); followJob(S.job); return; }
+  if (t.dataset.tog) { await api('/api/mods/toggle', { key: m.key, on: false }); toast(m.name + ' is off'); }
+  await loadMods(true); S = await api('/api/status'); refreshAll();
+});
+$('fixCheck').onclick = run(async () => { await api('/api/mods/check', {}); S = await api('/api/status'); followJob(S.job); });
 // ---- updating the app itself: a pop-up once per run when GitHub has a newer version ----
 let updateShown = '';
 function offerUpdate() {
@@ -2180,6 +2248,8 @@ function updateBox(u) {
     ${u.notes ? `<div class="sub" style="white-space:pre-wrap;max-height:220px;overflow:auto;margin:0;padding:10px 12px;border:1px solid var(--line);border-radius:8px">${esc(u.notes)}</div>` : ''}
     <p class="sub" style="margin:0">Updating downloads the new version from GitHub, checks it against the release's checksum and restarts the app. Your swaps, mods and settings stay as they are.</p>
     <div class="row" style="justify-content:space-between"><button class="btn" id="upSkip">Skip this version</button><span class="row" style="gap:8px"><button class="btn" id="upLater">Later</button><button class="btn primary" id="upGo">Update now</button></span></div>`);
+  // Enter updates; skipping takes a deliberate click (again once the window has redrawn)
+  $('upGo').focus(); setTimeout(() => $('upGo') && $('upGo').focus(), 80);
   $('upLater').onclick = closeModal;
   $('upSkip').onclick = run(async () => { await api('/api/update/skip', { version: u.version }); closeModal(); toast('Skipped version ' + u.version + '. Settings > About can still update to it.', false, 5000); });
   $('upGo').onclick = run(async () => { closeModal(); await api('/api/update/install'); openJob('Updating to version ' + u.version); });
@@ -2206,7 +2276,7 @@ async function loadGameSkins(build) {
     if ((n.held || []).length !== (S.held || []).length) changed = true;
     if ((n.crash || {}).id !== (S.crash || {}).id) changed = true;
     if (JSON.stringify(n.patch || null) !== JSON.stringify(S.patch || null)) { await loadMods(false); changed = true; }
-    S = n; followJob(n.job); if (changed) refreshAll(); else renderChips(); } catch (e) {} }, 4000);
+    S = n; followJob(n.job); if (changed) refreshAll(); else { renderChips(); offerUpdate(); } } catch (e) {} }, 4000);
 })();
 }
 </script>

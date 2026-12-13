@@ -24,6 +24,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 )
 
 const (
@@ -586,12 +587,16 @@ func keepUnchanged(paks string, redo []Swap) []Swap {
 
 // checkModsNow checks the downloaded mods against this game version (modfix.go) and logs
 // what it did.
-func checkModsNow(paks, fp, modsFor string, all bool) {
-	jlog("Checking your downloaded mods against this game version")
-	res, err := checkMods(paks, snapshot().ModChecks, all, jlog)
+func checkModsNow(paks, fp, modsFor string, all bool, only ...string) {
+	if len(only) == 0 {
+		jlog("Checking your downloaded mods against this game version")
+	}
+	res, err := checkMods(paks, snapshot().ModChecks, all, jlog, only...)
 	if err != nil {
 		jlog("  ! Couldn't check them: %v", err)
-		withState(func(s *State) { s.ModsCheckedFP, s.ModsCheckedFor = fp, modsFor })
+		if len(only) == 0 {
+			withState(func(s *State) { s.ModsCheckedFP, s.ModsCheckedFor = fp, modsFor })
+		}
 		return
 	}
 	names := map[string]string{}
@@ -617,14 +622,21 @@ func checkModsNow(paks, fp, modsFor string, all bool) {
 			continue // the copy just made: said with its original
 		case c.Err != "":
 			jlog("  ! %s: %s", name(k), c.Err)
-		case c.Updated != "" || len(c.Moves) > 0 && c.Covered == "":
+		case c.Updated != "" || (len(c.Moves) > 0 || len(c.Patched) > 0) && c.Covered == "":
+			n := len(c.Moves) + len(c.Patched)
 			if c.Updated != "" {
-				jlog("  ✓ %s: %d of its files moved in the update; its updated copy is on and the original is off", name(k), len(c.Moves))
+				jlog("  ✓ %s: %d of its files moved in the update; its updated copy is on and the original is off", name(k), n)
 			} else {
-				jlog("  ✓ %s: %d of its files moved in the update; updated", name(k), len(c.Moves))
+				jlog("  ✓ %s: %d of its files moved in the update; updated", name(k), n)
 			}
 			for from, to := range c.Moves {
 				jlog("      %s → %s", path.Base(from), path.Base(to))
+			}
+			for from, mats := range c.Patched {
+				jlog("      %s stays; the game now shares %s between skins, so %d of the skin's materials point at the mod's instead", path.Base(from), path.Base(c.Shared[from]), len(mats))
+			}
+			if len(c.Same) > 0 {
+				jlog("      (%d of its files are the same as the game's: nothing to do for them)", len(c.Same))
 			}
 			for _, n := range c.Notes {
 				jlog("      (%s)", n)
@@ -633,6 +645,8 @@ func checkModsNow(paks, fp, modsFor string, all bool) {
 			jlog("  %s: what moved is already covered by %s", name(k), c.Covered)
 		case len(c.Lost) > 0:
 			jlog("  ! %s: %d of its files the game no longer has and no new place was found (%s): it needs an updated version", name(k), len(c.Lost), path.Base(c.Lost[0]))
+		case len(c.Optional) > 0:
+			jlog("  %s: %d of its bump or shading maps are gone; it still looks right", name(k), len(c.Optional))
 		default:
 			if len(c.Skel) == 0 {
 				continue
@@ -655,8 +669,39 @@ func checkModsNow(paks, fp, modsFor string, all bool) {
 		for k, c := range res {
 			s.ModChecks[k] = c
 		}
-		s.ModsCheckedFP, s.ModsCheckedFor = fp, modsFor
+		if len(only) == 0 {
+			s.ModsCheckedFP, s.ModsCheckedFor = fp, modsFor
+			s.ModsCheckedAt = time.Now().Unix()
+		}
 	})
+}
+
+// undoModFix takes an updated copy away and turns its original back on; the original is
+// left as it is until the game changes again (key: the copy's or the original's).
+func undoModFix(paks, key string) (string, error) {
+	s := snapshot()
+	copyKey, orig := key, s.ModChecks[key].From
+	if orig == "" {
+		copyKey, orig = s.ModChecks[key].Updated, key
+	}
+	if orig == "" || copyKey == "" {
+		return "", errors.New("it has no updated copy to undo")
+	}
+	if err := DeleteMod(paks, copyKey); err != nil {
+		return "", fmt.Errorf("couldn't remove the updated copy: %v", err)
+	}
+	if err := SetModEnabled(paks, orig, true); err != nil {
+		return "", fmt.Errorf("the updated copy is gone, but the original couldn't be turned on: %v", err)
+	}
+	withState(func(s *State) {
+		delete(s.ModChecks, copyKey)
+		delete(s.ModMeta, copyKey)
+		c := s.ModChecks[orig]
+		c.Updated, c.Undone = "", true
+		s.ModChecks[orig] = c
+	})
+	logf("Fix undone: %s removed, %s back on", copyKey, orig)
+	return orig, nil
 }
 
 // swapName names a swap for the log.

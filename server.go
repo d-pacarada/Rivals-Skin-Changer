@@ -734,6 +734,7 @@ func statusPayload() map[string]any {
 		"fp": fp, "rebuild": rebuild, "swaps": s.Swaps, "profiles": s.Profiles, "modsFP": modsFP,
 		"dataDir": dataDir, "held": heldList(), "heldNote": note, "heldSeq": noteSeq, "crash": crash, "patch": s.Patch,
 		"job": jobNow, "nexus": nexusStatus(s), "app": appUpdateStatus(s), "onGameStart": s.OnGameStart,
+		"modsChecked": map[string]any{"fp": s.ModsCheckedFP, "at": s.ModsCheckedAt},
 	}
 }
 
@@ -1317,6 +1318,50 @@ func routes() *http.ServeMux {
 			return
 		}
 		writeJSON(w, map[string]int{"fixed": 1})
+	})))
+	// the Fixer tab: fix one mod again, or undo a fix (its updated copy)
+	mux.HandleFunc("/api/mods/fix", auth(guard("/api/mods/fix", func(w http.ResponseWriter, r *http.Request) {
+		var in struct{ Key string }
+		if err := readBody(r, &in); err != nil {
+			fail(w, err)
+			return
+		}
+		paks, err := requireGame()
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		key := in.Key
+		if from := snapshot().ModChecks[key].From; from != "" {
+			key = from // an updated copy: made again from its original
+		}
+		gfp := gameFingerprint(paks)
+		if err := startJob("Fixing "+prettyStem(filepath.Base(filepath.FromSlash(key))), func() error {
+			checkModsNow(paks, gfp, snapshot().ModsCheckedFor, true, key)
+			return nil
+		}); err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, map[string]bool{"started": true})
+	})))
+	mux.HandleFunc("/api/mods/undo-fix", auth(guard("/api/mods/undo-fix", func(w http.ResponseWriter, r *http.Request) {
+		var in struct{ Key string }
+		if err := readBody(r, &in); err != nil {
+			fail(w, err)
+			return
+		}
+		paks, err := requireGame()
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		orig, err := undoModFix(paks, in.Key)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, map[string]string{"original": orig})
 	})))
 	mux.HandleFunc("/api/mods/check", auth(guard("/api/mods/check", func(w http.ResponseWriter, r *http.Request) {
 		paks, err := requireGame()

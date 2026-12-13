@@ -50,6 +50,7 @@ type State struct {
 	ModChecks      map[string]ModCheck `json:"modChecks,omitempty"`
 	ModsCheckedFP  string              `json:"modsCheckedFp,omitempty"`  // the game version they were checked against
 	ModsCheckedFor string              `json:"modsCheckedFor,omitempty"` // ... and the mods there were then
+	ModsCheckedAt  int64               `json:"modsCheckedAt,omitempty"`  // ... and when
 	// Nexus Mods: the user's personal API key (kept only here), whose it is, and what Nexus
 	// last said about the mods' pages
 	NexusKey         string           `json:"nexusKey,omitempty"`
