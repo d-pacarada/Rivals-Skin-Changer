@@ -647,6 +647,8 @@ func checkModsNow(paks, fp, modsFor string, all bool, only ...string) {
 			jlog("  ! %s: %d of its files the game no longer has and no new place was found (%s): it needs an updated version", name(k), len(c.Lost), path.Base(c.Lost[0]))
 		case len(c.Optional) > 0:
 			jlog("  %s: %d of its bump or shading maps are gone; it still looks right", name(k), len(c.Optional))
+		case len(c.Same) > 0:
+			jlog("  %s: %d of its files the game moved are the same as the game's own: nothing to fix", name(k), len(c.Same))
 		default:
 			if len(c.Skel) == 0 {
 				continue

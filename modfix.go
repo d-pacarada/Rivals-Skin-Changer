@@ -246,7 +246,12 @@ func readSkinImports(r Retoc, paks, work, hero, skin string) (map[string]bool, e
 	dir := filepath.Join(work, "skin-"+skin)
 	_ = os.RemoveAll(dir)
 	defer os.RemoveAll(dir)
-	if err := r.ToLegacy(paks, dir, "/Content/Marvel/Characters/"+hero+"/"+skin+"/"); err != nil {
+	game, cleanup, err := stackDir(paks, work, "skin-game-"+skin, nil, nil) // the game's own files, no mods
+	if err != nil {
+		return nil, err
+	}
+	defer cleanup()
+	if err := r.ToLegacy(game, dir, "/Content/Marvel/Characters/"+hero+"/"+skin+"/"); err != nil {
 		return nil, err
 	}
 	out := map[string]bool{}
@@ -725,19 +730,38 @@ func checkMods(paks string, prev map[string]ModCheck, all bool, log Logger, only
 		}
 		c := planModFix(r, paks, mw, m, ids, uses, avail, before)
 		c.FP, c.From, c.Skel, c.V = fp, was.From, skel, modCheckVersion
-		// files that look the same as the game's need nothing done
-		pairs := map[string][]string{}
-		for from, to := range c.Moves {
-			if contains(m.pkgs, from) {
-				pairs[from] = []string{to}
+		// another mod already replacing every place its files went: nothing to make
+		if n := len(c.Moves) + len(c.Shared); n > 0 {
+			var covered []string
+			for from, to := range c.Moves {
+				if who, ok := replaced[to]; ok && contains(m.pkgs, from) && who != m.Name {
+					covered = append(covered, who)
+				}
+			}
+			for _, to := range c.Shared {
+				if who, ok := replaced[to]; ok && who != m.Name {
+					covered = append(covered, who)
+				}
+			}
+			if len(covered) == n {
+				c.Covered = covered[0]
 			}
 		}
-		for from, to := range c.Shared {
-			pairs[from] = []string{to}
-		}
-		for p, cs := range c.cands {
-			if contains(m.pkgs, p) {
-				pairs[p] = cs
+		// files that look the same as the game's need nothing done
+		pairs := map[string][]string{}
+		if c.Covered == "" { // covered: nothing to compare
+			for from, to := range c.Moves {
+				if contains(m.pkgs, from) {
+					pairs[from] = []string{to}
+				}
+			}
+			for from, to := range c.Shared {
+				pairs[from] = []string{to}
+			}
+			for p, cs := range c.cands {
+				if contains(m.pkgs, p) {
+					pairs[p] = cs
+				}
 			}
 		}
 		if same := sameAsGame(r, paks, mw, m, pairs, log); len(same) > 0 {
@@ -759,16 +783,8 @@ func checkMods(paks string, prev map[string]ModCheck, all bool, log Logger, only
 			c.Lost, c.Optional = drop(c.Lost), drop(c.Optional)
 			sort.Strings(c.Same)
 		}
-		if len(c.Moves) > 0 || len(c.Patched) > 0 {
-			var covered []string
-			for from, to := range c.Moves {
-				if who, ok := replaced[to]; ok && contains(m.pkgs, from) && who != m.Name {
-					covered = append(covered, who)
-				}
-			}
-			if len(c.Patched) == 0 && len(covered) == len(c.Moves) {
-				c.Covered = covered[0]
-			} else {
+		if c.Covered == "" && (len(c.Moves) > 0 || len(c.Patched) > 0) {
+			{
 				own := updatedStem(m.Stem) == m.Stem // an updated copy is updated where it is
 				dir := modsDir(paks)
 				if own {
@@ -922,7 +938,12 @@ func readSameAsGame(r Retoc, paks, work string, m *Mod, pairs map[string][]strin
 		}
 		return f
 	}
-	if r.ToLegacy(stack, mdir, filters(mine)...) != nil || r.ToLegacy(paks, gdir, filters(games)...) != nil {
+	game, gclean, err := stackDir(paks, work, "same-game", nil, log) // the game's own files: no mod stands in for them
+	if err != nil {
+		return nil
+	}
+	defer gclean()
+	if r.ToLegacy(stack, mdir, filters(mine)...) != nil || r.ToLegacy(game, gdir, filters(games)...) != nil {
 		return nil
 	}
 	load := func(dir, pkg string) image.Image {

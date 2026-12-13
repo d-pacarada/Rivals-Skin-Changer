@@ -1468,6 +1468,7 @@ function checkReport(m, byKey) {
   const sec = (title, rows) => { if (rows.length) { L.push('', title); rows.forEach(r => L.push('  ' + r)); } };
   if (c.err) sec('Couldn\'t check:', [c.err]);
   if (c.from) sec('Updated copy:', [fixedText(c, byKey)]);
+  if (c.covered) sec('Covered:', [`${c.covered} already replaces the files the game update moved, so this mod isn't needed for them.`]);
   sec('Moved by the game (the updated copy has them at the new place):', Object.entries(c.moves || {}).map(([a, b]) => `${a} -> ${b}`));
   sec('Now shared by several skins (kept where they were; these materials of the skin point at them):', Object.entries(c.patched || {}).map(([a, mats]) => `${a} (the game uses ${(c.shared || {})[a]}): ${mats.map(base).join(', ')}`));
   sec('Gone from the game, no new place found (for the mod\'s maker to fix):', c.lost || []);
@@ -2192,7 +2193,8 @@ function renderFixer() {
   const broken = own.filter(m => m.enabled && m.check && !m.check.err && ((m.check.lost || []).length || (m.check.skel || []).length));
   const minor = own.filter(m => m.enabled && m.check && !m.check.err && !(m.check.lost || []).length && (m.check.optional || []).length);
   const risky = own.filter(m => m.enabled && (m.risk || []).length);
-  const shown = new Set([...fixed, ...undone, ...failed, ...broken, ...minor].map(m => m.key));
+  const covered = own.filter(m => m.enabled && m.check && m.check.covered && !m.check.err);
+  const shown = new Set([...fixed, ...undone, ...failed, ...broken, ...minor, ...covered].map(m => m.key));
   const fine = own.filter(m => m.enabled && m.check && !shown.has(m.key) && !m.check.updated);
   const row = (m, what, acts) => `<div class="lrow fix-row"><div><div style="font-weight:600">${esc(m.name)}</div><div class="sub">${what}</div></div><div class="acts-r">${acts}</div></div>`;
   const details = m => hasReport(m) ? `<button class="btn sm" data-report="${esc(m.key)}">Details</button>` : '';
@@ -2201,6 +2203,8 @@ function renderFixer() {
   let out = '';
   out += group('Fixed by the app', 'Updated copies the app made after a game update. Undo deletes the copy and turns the original back on.', fixed, m =>
     row(m, esc(fixedText(m.check, byKey)), details(m) + `<button class="btn sm" data-undo="${esc(m.key)}">Undo</button>`));
+  out += group('Covered by another mod', 'Another mod already replaces the files the update moved, so these do nothing for them any more. Turning them off is tidy; it changes nothing in game.', covered, m =>
+    row(m, `Covered by ${esc(m.check.covered)}`, details(m) + `<button class="btn sm" data-tog="${esc(m.key)}">Turn off</button>`));
   out += group('Needs the mod\'s maker', 'The game dropped files these mods need, with no new place for them. Details lists them; send it to the mod\'s maker or look for an updated version.', broken, m => {
     const c = m.check, bits = [];
     if ((c.lost || []).length) bits.push(`${c.lost.length} file${c.lost.length > 1 ? 's' : ''} gone: ${esc(c.lost.slice(0, 3).map(base).join(', '))}${c.lost.length > 3 ? '…' : ''}`);
