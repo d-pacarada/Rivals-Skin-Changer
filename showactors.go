@@ -559,7 +559,7 @@ func keepUnchanged(paks string, redo []Swap) []Swap {
 	}
 	var out, kept []Swap
 	for _, sw := range redo {
-		if sw.Stale == "game" && !updateTouches(sw, fp, load) {
+		if sw.Stale == "game" && !updateTouches(sw, fp, load) && sameSharers(paks, sw) {
 			kept = append(kept, sw)
 		} else {
 			out = append(out, sw)
