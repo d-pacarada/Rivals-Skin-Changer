@@ -267,9 +267,8 @@ func chromaBases(paks, aesHex string, chromas []string, paths []string) (map[str
 			continue
 		}
 		id := packageID(name)
-		low := strings.ToLower(rest)
 		w := 1
-		if (strings.HasPrefix(low, "meshes/") || strings.HasPrefix(low, "mesh/")) && strings.HasPrefix(strings.ToLower(filepathBase(rest)), "sk_") {
+		if inMeshDir(rest) && strings.HasPrefix(strings.ToLower(filepathBase(rest)), "sk_") {
 			w = 10
 		}
 		owner[id] = pkg{skin, w}

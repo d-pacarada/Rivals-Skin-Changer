@@ -178,7 +178,8 @@ func (r Retoc) ToLegacy(input, out string, filters ...string) error {
 		args = append(args, "--filter", f)
 	}
 	args = append(args, input, out)
-	_, err := r.run(args...)
+	lines, err := r.run(args...)
+	noteUnresolved(out, lines) // what it couldn't resolve: a swap's failed check names it
 	return err
 }
 
@@ -241,6 +242,21 @@ func isSetupAsset(uasset []byte) bool {
 	return false
 }
 
+// meshDirs are the folders a skin keeps its models in: Meshes/ for most skins, Mesh/ for
+// some, and Meshs/ for a few (the game's own spelling, Luna Snow's Disco Pop for one).
+var meshDirs = []string{"Meshes/", "Mesh/", "Meshs/"}
+
+// inMeshDir says whether rel, a path inside a skin folder, is in one of its model folders.
+func inMeshDir(rel string) bool {
+	low := strings.ToLower(rel)
+	for _, d := range meshDirs {
+		if strings.HasPrefix(low, strings.ToLower(d)) {
+			return true
+		}
+	}
+	return false
+}
+
 func category(rel string) string {
 	low := strings.ToLower(rel)
 	base := strings.ToLower(filepath.Base(rel))
@@ -249,7 +265,7 @@ func category(rel string) string {
 		return "" // the swapped models keep using the source skin's own materials
 	case strings.Contains(base, "physicsasset") || strings.HasSuffix(base, "_skeleton"):
 		return ""
-	case (strings.HasPrefix(low, "meshes/") || strings.HasPrefix(low, "mesh/")) && !strings.Contains(low, "/vfx/"):
+	case inMeshDir(rel) && !strings.Contains(low, "/vfx/"):
 		return "model"
 	case strings.HasPrefix(low, "animations/") || strings.Contains(low, "/animations/") || strings.HasPrefix(base, "mvp_"):
 		return "anims"
@@ -264,6 +280,9 @@ type BuildInput struct {
 	WorkDir   string   // scratch folder on the same drive as the game if possible
 	OutDir    string   // where the built mod is written
 	ChainMods []string // .utoc paths of installed mods that change the source skin
+	// HelperMods: other enabled mods holding files the ChainMods load (helperMods in swapwhy.go):
+	// read along with them so those references resolve
+	HelperMods []string
 	// ChainFor lists the installed mods that change another skin: used for the skin a
 	// recolor takes its models from, so a model mod on that skin shows on the recolor too.
 	ChainFor func(skin string) []string
@@ -283,6 +302,10 @@ type BuildInput struct {
 	// the skin swaps that bring their skin's lobby look: {shown, equipped} (their MVP
 	// versions go into the MVP table with every MVP swap)
 	SkinPairs [][2]string
+	// Known says whether a package exists outside the swap (the game, or an enabled mod):
+	// the built swap is read back and every package it loads checked against it before it
+	// goes into ~mods (swapcheck.go). nil skips the check.
+	Known func(uint64) bool
 }
 
 type BuildResult struct {
@@ -365,7 +388,14 @@ func BuildSwap(in BuildInput) (BuildResult, error) {
 			names = append(names, strings.TrimSuffix(filepath.Base(m), filepath.Ext(m)))
 		}
 		log("  Using your installed mod(s) on %s: %s", src, strings.Join(names, ", "))
-		d, cleanup, err := stackDir(in.Paks, work, "stack", in.ChainMods, log)
+		if len(in.HelperMods) > 0 {
+			var hn []string
+			for _, m := range in.HelperMods {
+				hn = append(hn, strings.TrimSuffix(filepath.Base(m), filepath.Ext(m)))
+			}
+			log("  Also reading %s: the mod(s) above load files from it", strings.Join(hn, ", "))
+		}
+		d, cleanup, err := stackDir(in.Paks, work, "stack", append(append([]string(nil), in.ChainMods...), in.HelperMods...), log)
 		if err != nil {
 			log("  ! Could not combine with the installed mods (%v). Using the original skin.", err)
 		} else {
@@ -472,7 +502,7 @@ func BuildSwap(in BuildInput) (BuildResult, error) {
 			setup++
 			continue // blueprints and sequences: swapping these crashed the game in testing
 		}
-		if low := strings.ToLower(rel); cat != "fx" || strings.HasPrefix(low, "meshes/") || strings.HasPrefix(low, "mesh/") {
+		if cat != "fx" || inMeshDir(rel) {
 			td, _ := os.ReadFile(filepath.Join(dstDir, filepath.FromSlash(newRel)) + ".uasset")
 			if a, b := strings.Join(skeletons(ua), ","), strings.Join(skeletons(td), ","); a != b {
 				log("  ! %s uses a different skeleton, skipped", filepath.Base(rel))
@@ -491,7 +521,7 @@ func BuildSwap(in BuildInput) (BuildResult, error) {
 			continue
 		}
 		if newRel != strings.ReplaceAll(rel, from, dst) {
-			// the target keeps it in another folder (Mesh/ vs Meshes/): move the package
+			// the target keeps it in another model folder (Mesh/, Meshes/ or Meshs/): move the package
 			a, err := parseLegacy(rr.uasset, rr.uexp)
 			if err != nil {
 				log("  ! %s: %v, skipped", filepath.Base(rel), err)
@@ -615,8 +645,18 @@ func packSwap(in BuildInput, res *BuildResult, stage string, soundFiles []pakFil
 	}
 	soundPak := filepath.Join(in.OutDir, swapSoundsStem(res.Stem)+".pak")
 	_ = os.Remove(soundPak)
+	if n := clearPlaceholders(stage); n > 0 {
+		log("  Cleared %d unused placeholder reference(s) left by reading a repaired mod package", n)
+	}
 	log("  Packing…")
 	if err := in.Retoc.ToZen(stage, filepath.Join(in.OutDir, res.Stem+".utoc")); err != nil {
+		return err
+	}
+	if err := checkBuiltSwap(filepath.Join(in.OutDir, res.Stem+".utoc"), in.Known, log); err != nil {
+		explainFailedCheck(in, filepath.Dir(filepath.Dir(stage)), stage, log)
+		for _, e := range []string{".utoc", ".ucas", ".pak"} {
+			_ = os.Remove(filepath.Join(in.OutDir, res.Stem+e))
+		}
 		return err
 	}
 	// retoc's .pak is the pre-September-2026 kind the game skips; write the current one
@@ -657,16 +697,19 @@ func packSwap(in BuildInput, res *BuildResult, stage string, soundFiles []pakFil
 }
 
 // mapRel gives the target skin's path for a source asset: the same path with the skin ID
-// swapped, or with Mesh/ and Meshes/ exchanged (skins use both folder names).
-// "" when the target has no such asset.
+// swapped, or in the target's model folder when the two skins name it differently (Mesh/,
+// Meshes/ or Meshs/). "" when the target has no such asset.
 func mapRel(rel, src, dst string, dstAssets map[string]bool) string {
 	c := strings.ReplaceAll(rel, src, dst)
 	if dstAssets[c] {
 		return c
 	}
-	for _, p := range [][2]string{{"Mesh/", "Meshes/"}, {"Meshes/", "Mesh/"}} {
-		if strings.HasPrefix(c, p[0]) {
-			if alt := p[1] + c[len(p[0]):]; dstAssets[alt] {
+	for _, from := range meshDirs {
+		if !strings.HasPrefix(c, from) {
+			continue
+		}
+		for _, to := range meshDirs {
+			if alt := to + c[len(from):]; to != from && dstAssets[alt] {
 				return alt
 			}
 		}
@@ -695,7 +738,7 @@ func recolorBase(skinDir, hero, skin string) string {
 	if err != nil {
 		return ""
 	}
-	mesh := regexp.MustCompile(`^/Game/Marvel/Characters/` + hero + `/(\d{7})/Meshes?/SK_`)
+	mesh := regexp.MustCompile(`^/Game/Marvel/Characters/` + hero + `/(\d{7})/Mesh(?:es|s)?/SK_`)
 	bp := regexp.MustCompile(`^/Game/Marvel/Characters/` + hero + `/(\d{7})/(\d{7})_ChildBP$`)
 	meshes, bps := map[string]int{}, map[string]bool{}
 	for _, n := range names {

@@ -11,15 +11,14 @@ package main
 // Trajectory). Upgraded-effect cues (Slots/UpgradedSkinFX) are applied last, so they win.
 //
 // Many skins (and most "Ability VFX" sets, Slots/UpgradedSkinFX/<item>) ship complete
-// copies of a Default cue instead: same name, same base class, same components, with
-// their own effect assets and settings. The game swaps such a copy in for the Default
-// one, so a swap does the same: the copy takes the Default cue's place. Should a copy's
-// layout differ from the Default cue (components added or missing), only its effect
-// assets are carried over, the way child cues are.
+// copies of a Default cue, or cues of their own built on one. Only their effect assets are
+// carried over, into the Default cue, the way child cues are: the Default cue itself is
+// never swapped for another class. Other skins' cues are built on it and were saved for its
+// exact layout, so a Default cue swapped for a different class crashes the game ("Serial
+// size mismatch") whenever one of those loads, such as another player's skin.
 
 import (
 	"encoding/binary"
-	"errors"
 	"os"
 	"path/filepath"
 	"sort"
@@ -199,60 +198,13 @@ func loadLegacy(path string) (*legacyAsset, error) {
 	return parseLegacy(ua, ue)
 }
 
-// effectPlan is what carrying a skin's effects over does to the Default cues.
+// effectPlan is what carrying a skin's effects over does to the Default cues: their effect
+// assets repointed.
 type effectPlan struct {
-	edits   map[string]*effectEdit // Default cue file -> its effect assets repointed
-	replace map[string]string      // Default cue file -> the skin's copy that takes its place
-	// Default cue file -> an Ability VFX cue built on it (a skin's
-	// Cue_Ability_Loop_<id> built on Default's), which takes its place whole: such cues also change settings
-	// (spawn paths, screen effects, sounds) that repointing assets can't carry.
-	reparent map[string]string
+	edits map[string]*effectEdit // Default cue file -> its effect assets repointed
 }
 
-func (p *effectPlan) count() int { return len(p.edits) + len(p.replace) + len(p.reparent) }
-
-// exportPaths lists a legacy package's exports as outer-qualified names with their class.
-func exportPaths(a *legacyAsset) map[string]string {
-	out := map[string]string{}
-	for i, e := range a.Exports {
-		name := a.Str(e.Name)
-		for o, n := e.Outer, 0; o > 0 && int(o-1) < len(a.Exports) && n < 32; o, n = a.Exports[o-1].Outer, n+1 {
-			name = a.Str(a.Exports[o-1].Name) + "." + name
-		}
-		cls := ""
-		if e.Class < 0 {
-			_, cls = a.ImportPath(int(-e.Class - 1))
-		} else if e.Class > 0 && int(e.Class-1) < len(a.Exports) {
-			cls = a.Str(a.Exports[e.Class-1].Name)
-		}
-		_ = i
-		out[name] = cls
-	}
-	return out
-}
-
-// sameCueLayout reports whether a skin's cue has every export of the Default cue, with
-// the same class (it may have extras, such as an empty InheritableComponentHandler), and
-// is built on the same base class.
-func sameCueLayout(def, skin *legacyAsset) bool {
-	ds, ss := exportPaths(def), exportPaths(skin)
-	for n, c := range ds {
-		if sc, ok := ss[n]; !ok || sc != c {
-			return false
-		}
-	}
-	superOf := func(a *legacyAsset) string {
-		for _, e := range a.Exports {
-			n := a.Str(e.Name)
-			if strings.HasSuffix(n, "_C") && !strings.HasPrefix(n, "Default__") && e.Super < 0 {
-				p, o := a.ImportPath(int(-e.Super - 1))
-				return p + "." + o
-			}
-		}
-		return ""
-	}
-	return superOf(def) != "" && superOf(def) == superOf(skin)
-}
+func (p *effectPlan) count() int { return len(p.edits) }
 
 // planEffects works out what to do to the base skin's cues (exported under baseRoot) to
 // give them the effects of the cues under skinDir.
@@ -298,24 +250,14 @@ func planEffects(skinDir, baseRoot, baseID string, log func(string, ...any)) *ef
 		}
 		return nil
 	})
-	replace := map[string]string{}
-	reparent := map[string]string{}
-	contrib := map[string]map[string]bool{} // Default cue file -> skin cues that edit it
 	for _, cf := range cues {
 		child, err := loadLegacy(cf)
 		if err != nil {
 			continue
 		}
 		parent := open(cueParent(child))
-		if parent != nil && upgraded(cf) {
-			// an Ability VFX cue built on a Default cue takes its place whole; one of the
-			// same name wins over others built on the same cue
-			if old, ok := reparent[parent.file]; !ok || !strings.EqualFold(filepath.Base(old), filepath.Base(parent.file)) {
-				reparent[parent.file] = cf
-			}
-		}
 		if parent == nil {
-			// a complete copy of a Default cue: it takes that cue's place
+			// a complete copy of a Default cue: its effect assets go into that cue
 			df, ok := defaultCues[strings.ToLower(filepath.Base(cf))]
 			if !ok {
 				continue
@@ -324,11 +266,6 @@ func planEffects(skinDir, baseRoot, baseID string, log func(string, ...any)) *ef
 			if err != nil {
 				continue
 			}
-			if sameCueLayout(def, child) {
-				replace[df] = cf
-				continue
-			}
-			// a different layout: carry its effect assets over into the Default cue
 			e, ok := edits[df]
 			if !ok {
 				e = &effectEdit{file: df, asset: def, maps: map[int]effectRef{}}
@@ -357,217 +294,21 @@ func planEffects(skinDir, baseRoot, baseID string, log func(string, ...any)) *ef
 					continue
 				}
 				target.maps[p.imp] = c
-				if contrib[target.file] == nil {
-					contrib[target.file] = map[string]bool{}
-				}
-				contrib[target.file][cf] = true
 			}
-		}
-	}
-	// cues that take a Default cue's place carry their own changes: edits they make to
-	// other Default cues (ones they inherit settings from) don't count against those
-	whole := map[string]bool{}
-	for _, cf := range reparent {
-		whole[cf] = true
-	}
-	for f, cf := range reparent {
-		_, copied := replace[f]
-		others := false
-		for c := range contrib[f] {
-			others = others || c != cf && !whole[c]
-		}
-		if copied || others || !coversCue(f, cf) {
-			// other cues change it too, or cues built on it would miss parts of it: keep
-			// to repointing its assets
-			delete(reparent, f)
 		}
 	}
 	for f, e := range edits {
-		_, copied := replace[f]
-		_, moved := reparent[f]
-		if len(e.maps) == 0 || copied || moved {
-			delete(edits, f) // a cue taking the Default cue's place wins over edits to it
+		if len(e.maps) == 0 {
+			delete(edits, f)
 		}
 	}
-	return &effectPlan{edits: edits, replace: replace, reparent: reparent}
+	return &effectPlan{edits: edits}
 }
 
-// applyEffects writes the edited and replaced base cues into the stage folder. It returns
-// how many cues were written.
+// applyEffects writes the edited base cues into the stage folder. It returns how many cues
+// were written.
 func applyEffects(plan *effectPlan, baseRoot, stage string, log func(string, ...any)) int {
-	n := applyEdits(plan.edits, baseRoot, stage, log)
-	defs := make([]string, 0, len(plan.replace))
-	for f := range plan.replace {
-		defs = append(defs, f)
-	}
-	sort.Strings(defs)
-	for _, df := range defs {
-		cf := plan.replace[df]
-		rel, err := filepath.Rel(baseRoot, df)
-		if err != nil {
-			continue
-		}
-		a, err := loadLegacy(cf)
-		if err != nil {
-			log("  ! %s: %v", filepath.Base(cf), err)
-			continue
-		}
-		pkg := relPackage(rel)
-		if pkg == "" {
-			continue
-		}
-		a.SetPackageName(pkg)
-		ua, ue := a.Bytes()
-		out := filepath.Join(stage, rel)
-		if os.MkdirAll(filepath.Dir(out), 0o755) != nil {
-			continue
-		}
-		if os.WriteFile(out, ua, 0o644) != nil || os.WriteFile(strings.TrimSuffix(out, ".uasset")+".uexp", ue, 0o644) != nil {
-			continue
-		}
-		where := "skin"
-		if strings.Contains(filepath.ToSlash(cf), "/Slots/") {
-			where = "ability VFX set"
-		}
-		log("  Effect: %s now uses the %s's version", strings.TrimSuffix(filepath.Base(df), ".uasset"), where)
-		n++
-	}
-	defs = defs[:0]
-	for f := range plan.reparent {
-		defs = append(defs, f)
-	}
-	sort.Strings(defs)
-	for _, df := range defs {
-		cf := plan.reparent[df]
-		if err := reparentCue(df, cf, baseRoot, stage); err != nil {
-			log("  ! %s: %v", filepath.Base(cf), err)
-			continue
-		}
-		dn, cn := strings.TrimSuffix(filepath.Base(df), ".uasset"), strings.TrimSuffix(filepath.Base(cf), ".uasset")
-		if strings.EqualFold(dn, cn) {
-			log("  Effect: %s now is the ability VFX set's version", dn)
-		} else {
-			log("  Effect: %s now is the ability VFX set's %s", dn, cn)
-		}
-		n++
-	}
-	return n
-}
-
-// coversCue reports whether a skin cue built on a Default cue has every part of it that
-// other cues can build on or point at (its class, defaults and components, all but its
-// construction script), with the same class, once renamed to the Default cue's names.
-func coversCue(df, cf string) bool {
-	def, err := loadLegacy(df)
-	if err != nil {
-		return false
-	}
-	child, err := loadLegacy(cf)
-	if err != nil {
-		return false
-	}
-	dn := strings.TrimSuffix(filepath.Base(df), ".uasset")
-	cn := strings.TrimSuffix(filepath.Base(cf), ".uasset")
-	cp := map[string]string{}
-	for k, c := range exportPaths(child) {
-		cp[strings.ReplaceAll(k, cn+"_C", dn+"_C")] = c
-	}
-	for k, c := range exportPaths(def) {
-		if strings.Contains(k, "SimpleConstructionScript") {
-			continue
-		}
-		if k == dn+"_C" || k == "Default__"+dn+"_C" {
-			c = "" // their classes are the cues' own
-		}
-		if got, ok := cp[k]; !ok || c != "" && got != c {
-			return false
-		}
-	}
-	return true
-}
-
-// reparentCue puts a skin cue built on a Default cue in that cue's place. The Default cue
-// moves next to itself as <name>_RSC, its class renamed to match, and the skin's cue,
-// renamed to the Default cue's names, is built on the moved copy. Everything that loads
-// the Default cue (or builds on it) then finds the skin's cue under the same names.
-func reparentCue(df, cf, baseRoot, stage string) error {
-	rel, err := filepath.Rel(baseRoot, df)
-	if err != nil {
-		return err
-	}
-	pkg := relPackage(rel)
-	if pkg == "" {
-		return os.ErrInvalid
-	}
-	def, err := loadLegacy(df)
-	if err != nil {
-		return err
-	}
-	child, err := loadLegacy(cf)
-	if err != nil {
-		return err
-	}
-	dn := strings.TrimSuffix(filepath.Base(df), ".uasset") // Cue_Scope_Loop_10257102_BP
-	cn := strings.TrimSuffix(filepath.Base(cf), ".uasset") // Cue_Scope_Loop_10257103_BP
-	basePkg, baseName := pkg+"_RSC", dn+"_RSC"
-	if cueParent(child) != pkg {
-		return os.ErrInvalid
-	}
-	// the Default cue, moved
-	def.SetPackageName(basePkg)
-	if !def.RenameName(dn+"_C", baseName+"_C") || !def.RenameName("Default__"+dn+"_C", "Default__"+baseName+"_C") {
-		return errors.New("its class names are not where expected")
-	}
-	// the skin's cue: built on the moved copy, under the Default cue's names
-	if !child.RenameName(pkg, basePkg) {
-		return errors.New("it does not name the Default cue the way expected")
-	}
-	if !strings.EqualFold(cn, dn) {
-		if !child.RenameName(dn+"_C", baseName+"_C") || !child.RenameName("Default__"+dn+"_C", "Default__"+baseName+"_C") {
-			return errors.New("it does not name the Default cue the way expected")
-		}
-	} else {
-		// same names as its own class: the Default cue's class and defaults get new ones
-		moved := 0
-		for i, im := range child.Imports {
-			if p, _ := child.ImportPath(i); p != basePkg {
-				continue
-			}
-			switch child.Str(im.Name) {
-			case dn + "_C":
-				child.Imports[i].Name = child.Name(baseName + "_C")
-				moved++
-			case "Default__" + dn + "_C":
-				child.Imports[i].Name = child.Name("Default__" + baseName + "_C")
-				moved++
-			}
-		}
-		if moved < 2 {
-			return errors.New("it does not name the Default cue the way expected")
-		}
-		child.dirty = true
-	}
-	child.SetPackageName(pkg)
-	if !strings.EqualFold(cn, dn) {
-		if !child.RenameName(cn+"_C", dn+"_C") || !child.RenameName("Default__"+cn+"_C", "Default__"+dn+"_C") {
-			return errors.New("its class names are not where expected")
-		}
-	}
-	write := func(a *legacyAsset, out string) error {
-		ua, ue := a.Bytes()
-		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
-			return err
-		}
-		if err := os.WriteFile(out, ua, 0o644); err != nil {
-			return err
-		}
-		return os.WriteFile(strings.TrimSuffix(out, ".uasset")+".uexp", ue, 0o644)
-	}
-	out := filepath.Join(stage, rel)
-	if err := write(def, filepath.Join(filepath.Dir(out), baseName+".uasset")); err != nil {
-		return err
-	}
-	return write(child, out)
+	return applyEdits(plan.edits, baseRoot, stage, log)
 }
 
 func applyEdits(edits map[string]*effectEdit, baseRoot, stage string, log func(string, ...any)) int {

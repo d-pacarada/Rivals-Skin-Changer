@@ -178,8 +178,8 @@ func parseZenImports(d []byte) (*zenImports, error) {
 		return nil, errors.New("not a package")
 	}
 	le := binary.LittleEndian
-	if le.Uint32(d[0:]) != 0 {
-		return nil, errors.New("package has versioning info")
+	if _, err := zenNamesAt(d); err != nil { // with or without versioning info
+		return nil, err
 	}
 	hashesAt, impAt, expAt := int(le.Uint32(d[24:])), int(le.Uint32(d[28:])), int(le.Uint32(d[32:]))
 	namesAt := int(le.Uint32(d[48:]))

@@ -347,6 +347,12 @@ body.jobmini .toast{bottom:70px}
 .modal.viewer{width:min(1100px,100%);height:min(860px,94vh)}
 .vstage{position:relative;flex:1;min-height:0;border-radius:10px;overflow:hidden;background:radial-gradient(circle at 50% 35%,#1f2a24,#060807)}
 .vstage canvas{width:100%;height:100%;display:block;cursor:grab}.vstage canvas:active{cursor:grabbing}
+.vsplit{position:absolute;inset:0;pointer-events:none}
+.vsplit-line{position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;background:rgba(255,255,255,.9);box-shadow:0 0 6px rgba(0,0,0,.45);pointer-events:auto;cursor:ew-resize;touch-action:none}
+.vsplit-h{position:absolute;top:50%;left:1px;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:0;padding:0;background:#fff;color:#111;display:grid;place-items:center;cursor:ew-resize;box-shadow:0 2px 10px rgba(0,0,0,.45);touch-action:none}
+.vsplit-h:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+.vsplit-tag{position:absolute;top:12px;font-size:12px;line-height:16px;padding:3px 8px;border-radius:6px;background:rgba(0,0,0,.5);color:#eee}
+.vsplit-tag.l{left:12px}.vsplit-tag.r{right:12px}
 .vmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:30px;color:var(--mute);pointer-events:none}
 .vtools{position:absolute;left:12px;bottom:12px;display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
 .vtools .btn{background:rgba(10,12,11,.72);backdrop-filter:blur(4px)}.vtools .btn[aria-pressed="true"]{border-color:var(--acc);color:var(--acc)}
@@ -383,9 +389,11 @@ body.jobmini .toast{bottom:70px}
     <button class="btn sm" id="vWeapons" aria-pressed="false" hidden title="Weapons sit where the model's rest pose puts them, often inside the body">Show weapons</button>
     <button class="btn sm" id="vClose">Close</button></div>
   <div class="vstage"><canvas id="vCanvas" tabindex="0" aria-label="3D model: drag to turn, arrow keys to move up and down"></canvas><div class="vmsg" id="vMsg"></div>
+    <div class="vsplit" id="vSplit" hidden><span class="vsplit-tag l">Game</span><span class="vsplit-tag r">With your mods</span>
+      <div class="vsplit-line" id="vSplitLine"><button class="vsplit-h" id="vSplitH" role="slider" aria-label="Before and after: the game's own model left, with your mods right" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" title="Drag to compare: the game's own model on the left, with your mods and swaps on the right"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M7.5 5 2.5 10l5 5M12.5 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
     <div class="vtools" role="toolbar" aria-label="View">
       <div class="seg" role="group" aria-label="Framing"><button class="btn sm" data-frame="full" title="The whole model">Full</button><button class="btn sm" data-frame="upper" title="Head and chest (again: the next figure)">Upper</button><button class="btn sm" data-frame="face" title="The face (again: the next figure)">Face</button></div>
-      <div class="seg" role="group" aria-label="Mods"><button class="btn sm" id="vModsOn" aria-pressed="true" title="As the game loads it now, with your mods and swaps">With mods</button><button class="btn sm" id="vModsSwaps" aria-pressed="false" title="The game's files with your skin and emote swaps, no other mods">Swaps only</button><button class="btn sm" id="vModsOff" aria-pressed="false" title="The game's own files, no mods or swaps">Game only</button></div>
+      <div class="seg" role="group" aria-label="Model"><button class="btn sm" id="vModelLobby" aria-pressed="true" title="The model the lobby, menus and MVP screens show">Lobby model</button><button class="btn sm" id="vModelGame" aria-pressed="false" title="The model shown in matches">In-game model</button></div>
       <span class="vanim" id="vAnimBox" hidden><button class="btn sm" id="vAnim" aria-pressed="false" title="Play or pause the animation">Animate</button><select class="btn sm" id="vAnimPick" aria-label="Animation" title="The lobby idle, or one of the hero's emotes"><option value="">Lobby idle</option></select></span>
       <button class="btn sm" id="vSpin" aria-pressed="false" title="Turn the model slowly">Turn</button>
       <span class="vsave"><button class="btn sm" id="vShot" aria-haspopup="true" aria-expanded="false">Save picture</button>
@@ -501,7 +509,7 @@ function renderChips() {
   const H = S.held || [];
   if (H.length) c.push(`<button class="badge b-warn keep" id="chipHeld" title="Waiting for the game to close:\n${esc(H.map(h => '• ' + h.label).join('\n'))}\n\nClick to cancel them">${H.length} waiting for the game${S.updating && !S.running ? ' update' : ''}</button>`);
   if (S.found) c.push(S.bypass && S.bypass.found ? `<button class="badge b-ok" data-go="settings">Bypass OK</button>` : `<button class="badge b-warn" data-go="settings">Bypass not found</button>`);
-  if (S.rebuild > 0) { const why = S.swaps.some(x => x.stale === 'missing') ? 'Swap files missing' : S.swaps.some(x => x.stale === 'format') ? 'Won\'t load' : S.swaps.some(x => x.stale === 'game') ? 'Game updated' : 'Mods changed'; c.push(`<button class="badge b-warn keep" id="chipRebuild" title="${why}: ${S.running ? 'rebuilt by itself once the game is closed, or ' : S.updating ? 'rebuilt by itself once the update is done' : ''}${S.updating && !S.running ? '' : 'rebuild now'}">${S.rebuild} to rebuild</button>`); }
+  if (S.rebuild > 0) { const why = S.swaps.some(x => x.stale === 'missing') ? 'Swap files missing' : S.swaps.some(x => x.stale === 'format') ? 'Won\'t load' : S.swaps.some(x => x.stale === 'unsafe') ? 'Built in a way that can crash the game' : S.swaps.some(x => x.stale === 'game') ? 'Game updated' : 'Mods changed'; c.push(`<button class="badge b-warn keep" id="chipRebuild" title="${why}: ${S.running ? 'rebuilt by itself once the game is closed, or ' : S.updating ? 'rebuilt by itself once the update is done' : ''}${S.updating && !S.running ? '' : 'rebuild now'}">${S.rebuild} to rebuild</button>`); }
   const broken = MODS.filter(m => m.enabled && !m.isSwap && (m.load === 'fix' || m.load === 'repack') && !m.galactaOff).length;
   if (broken) c.push(`<button class="badge b-bad keep" data-go="mods">${broken} mod${broken > 1 ? 's' : ''} won't load</button>`);
   const P = S.portraits || {}; if (P.running) c.push(`<span class="badge b-info">Portraits${P.total ? ` ${P.ready}/${P.total}` : '…'}</span>`);
@@ -672,6 +680,8 @@ function renderDetail() {
     <p class="sub" style="margin:0;font-size:12px;line-height:1.5">${chained.length ? `Includes ${chained.length} installed mod${chained.length > 1 ? 's' : ''}${base ? '' : ' on this skin'} (${esc(chained.map(m => m.name).join(', '))}). ` : ''}FX carries over the skin's ability effects, upgraded effects included, by changing the hero's Default effects: other skins of this hero that use those show them too. Sounds &amp; voice adds this skin's sounds and voice lines to the sound banks of the skin it shows on, where they play instead of that skin's (needs Project Galacta). Lobby look gives the skin its own lobby effects, lighting and MVP endings. Untick everything else for a sounds-only swap. Effects, animations and sounds are experimental: if they don't fit, only the model is swapped.</p>
     <button class="btn primary" id="build" style="height:48px;margin-top:auto"${!S.found ? ' disabled' : ''}>${existing ? 'Rebuild swap' : 'Build swap'}${waitWhen()}</button>`;
   $('view3d').onclick = () => openViewer(sel);
+  // the model read ahead while this skin stays picked, so the 3D view opens quickly
+  if (WARM.skin !== sel) { WARM.skin = sel; clearTimeout(WARM.t); if (S.found && !S.running) WARM.t = setTimeout(() => api('/api/preview/warm?skin=' + sel).catch(() => {}), 1500); }
   $('dst').onchange = $('pM').onchange = () => shareNoteFor(sel);
   shareNoteFor(sel);
   $('build').onclick = run(async () => {
@@ -696,14 +706,38 @@ function renderDetail() {
 // (Cloak & Dagger) stand side by side.
 const V = { gl: null, prog: null, meshes: [], hidden: new Set(), sel: null, hover: null, pickIds: [], yaw: 0, pitch: 0.05, dist: 0, center: [0, 0, 0], pan: [0, 0, 0], radius: 1, lo: [0, 0, 0], hi: [0, 0, 0], skin: '', seq: 0 };
 window.rscViewer = V; // for checking the viewer from developer tools
+const WARM = { skin: '', t: 0 };
 function openViewer(skin) {
   V.skin = skin; $('vTitle').textContent = skinName(skin) + ' · 3D view';
-  V.mods = 'all'; setModsButtons();
+  V.cmp = null; V.split = 0.5; showSplit(); V.model = 'lobby'; setModelButtons();
   $('viewerBg').classList.add('on'); loadViewer();
 }
-// which files the model is read with: every mod that's on, only your swaps, or the game's own
-function setModsButtons() { for (const [id, k] of [['vModsOn', 'all'], ['vModsSwaps', 'swaps'], ['vModsOff', 'none']]) $(id).setAttribute('aria-pressed', V.mods === k); }
-for (const [id, k] of [['vModsOn', 'all'], ['vModsSwaps', 'swaps'], ['vModsOff', 'none']]) $(id).onclick = () => { if (V.mods !== k) { V.mods = k; setModsButtons(); loadViewer(true); } };
+// before / after: the game's own model (V.cmp) left of the line, the model with your mods
+// right of it, both from the same camera and playing the same animation
+function showSplit() {
+  const on = !!(V.cmp && V.cmp.meshes.length);
+  $('vSplit').hidden = !on;
+  if (!on) return;
+  $('vSplitLine').style.left = (V.split * 100).toFixed(2) + '%';
+  $('vSplitH').setAttribute('aria-valuenow', Math.round(V.split * 100));
+}
+{
+  const line = $('vSplitLine'); let dragging = false;
+  const move = e => { const r = $('vCanvas').getBoundingClientRect(); V.split = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); showSplit(); drawViewer(); };
+  line.addEventListener('pointerdown', e => { dragging = true; line.setPointerCapture(e.pointerId); move(e); e.preventDefault(); });
+  line.addEventListener('pointermove', e => { if (dragging) move(e); });
+  line.addEventListener('pointerup', () => { dragging = false; });
+  line.addEventListener('dblclick', e => { V.split = 0.5; showSplit(); drawViewer(); e.stopPropagation(); });
+  $('vSplitH').addEventListener('keydown', e => {
+    const d = { ArrowLeft: -0.02, ArrowRight: 0.02, Home: -1, End: 1 }[e.key];
+    if (d === undefined) return;
+    e.preventDefault(); V.split = Math.max(0, Math.min(1, V.split + d)); showSplit(); drawViewer();
+  });
+}
+// whether the comparison is drawn now: both models read, the line inside the view
+function splitOn() { return !!(V.cmp && V.cmp.meshes.length && !V.noSplit); }
+function setModelButtons() { $('vModelLobby').setAttribute('aria-pressed', V.model !== 'game'); $('vModelGame').setAttribute('aria-pressed', V.model === 'game'); }
+for (const [id, k] of [['vModelLobby', 'lobby'], ['vModelGame', 'game']]) $(id).onclick = () => { if ((V.model || 'lobby') !== k) { V.model = k; setModelButtons(); loadViewer(true); } };
 $('vClose').onclick = () => { $('viewerBg').classList.remove('on'); V.meshes = []; };
 $('vWeapons').onclick = () => { V.weapons = !V.weapons; $('vWeapons').setAttribute('aria-pressed', V.weapons); $('vWeapons').textContent = V.weapons ? 'Hide weapons' : 'Show weapons'; drawViewer(); };
 function viewerGL() {
@@ -844,7 +878,7 @@ async function loadAnims(seq, keepView, emote = '') {
   const bodies = [...new Set(V.meshes.filter(m => m.sk).map(m => m.body))];
   let missing = 0, why = '';
   for (const body of bodies) {
-    const get = e => api(`/api/preview/anim?skin=${V.skin}&body=${encodeURIComponent(body)}&mods=${V.mods !== 'none' ? 1 : 0}${e ? '&emote=' + e : ''}`);
+    const get = e => api(`/api/preview/anim?skin=${V.skin}&body=${encodeURIComponent(body)}&mods=1${e ? '&emote=' + e : ''}`);
     let a;
     try { a = await get(emote); } catch (e) {
       if (!emote) continue;
@@ -852,15 +886,7 @@ async function loadAnims(seq, keepView, emote = '') {
       try { a = await get(''); } catch (e2) { continue; }
     }
     if (seq !== V.seq) return;
-    const A = { rate: a.rate || 30, samples: a.samples, loops: a.loops, rot: b64arr(a.rot, Int16Array), pos: b64arr(a.pos, Float32Array), scale: a.scale ? b64arr(a.scale, Float32Array) : null, nt: a.bones.length,
-      fit: a.fit || '', rest: a.rest ? b64arr(a.rest, Float32Array) : null };
-    const trackOf = new Map(a.bones.map((b, i) => [b.toLowerCase(), i]));
-    for (const m of V.meshes) {
-      if (!m.sk || m.body !== body) continue;
-      m.sk.track = m.sk.names.map(b => trackOf.has(b.toLowerCase()) ? trackOf.get(b.toLowerCase()) : -1);
-      m.sk.modes = A.fit && A.rest ? fitModes(m.sk.names, m.sk.parents, A.fit === 'follow') : null;
-      m.sk.anim = A; m.sk.at = -1;
-    }
+    bindAnim(V.meshes, body, a);
   }
   if (seq !== V.seq) return;
   if (emote && missing === bodies.length) { toast(why || 'Couldn\'t play that emote', true); $('vAnimPick').value = V.animChoice || ''; return; }
@@ -871,6 +897,30 @@ async function loadAnims(seq, keepView, emote = '') {
     kickViewer();
     if (!emote) fillAnimPick();
   }
+}
+// an animation read for a body, set on that body's skinned meshes
+function bindAnim(meshes, body, a) {
+  const A = { rate: a.rate || 30, samples: a.samples, loops: a.loops, rot: b64arr(a.rot, Int16Array), pos: b64arr(a.pos, Float32Array), scale: a.scale ? b64arr(a.scale, Float32Array) : null, nt: a.bones.length,
+    fit: a.fit || '', rest: a.rest ? b64arr(a.rest, Float32Array) : null };
+  const trackOf = new Map(a.bones.map((b, i) => [b.toLowerCase(), i]));
+  for (const m of meshes) {
+    if (!m.sk || m.body !== body) continue;
+    m.sk.track = m.sk.names.map(b => trackOf.has(b.toLowerCase()) ? trackOf.get(b.toLowerCase()) : -1);
+    m.sk.modes = A.fit && A.rest ? fitModes(m.sk.names, m.sk.parents, A.fit === 'follow') : null;
+    m.sk.anim = A; m.sk.at = -1;
+  }
+}
+// the comparison model's animation: the same idle or emote as the game plays it, no swaps
+async function loadCmpAnims(seq, emote) {
+  const C = V.cmp; if (!C) return;
+  for (const body of [...new Set(C.meshes.filter(m => m.sk).map(m => m.body))]) {
+    const get = e => api(`/api/preview/anim?skin=${V.skin}&body=${encodeURIComponent(body)}&mods=0${e ? '&emote=' + e : ''}`);
+    let a;
+    try { a = await get(emote); } catch (e) { try { a = await get(''); } catch (e2) { continue; } }
+    if (seq !== V.seq || C !== V.cmp) return;
+    bindAnim(C.meshes, body, a);
+  }
+  drawViewer();
 }
 // how a body keeps its own build in another hero's emote (as the app's emote swaps set the
 // skeleton, see skeletonfit.go): 1 its own bone lengths, 2 the animation's scaled to it,
@@ -897,13 +947,13 @@ async function fillAnimPick() {
   // named emotes by name, then the ones the game gives no name (by number)
   const opts = list.filter(e => e.bodies.some(b => bodies.has(b))).sort((a, b) => (!a.name - !b.name) || (a.name || a.id).localeCompare(b.name || b.id));
   sel.innerHTML = '<option value="">Lobby idle</option>' + (EMOTES ? '' : '<option value="" disabled>Emotes: still reading the game\'s list</option>')
-    + opts.map(e => { const sw = V.mods !== 'none' && emoteSwapOn(hero, e.id); return `<option value="${e.id}">${esc(e.name || 'Unnamed emote ' + e.id)}${sw ? esc(' (swapped: plays ' + emoteName(sw.src) + ')') : ''}</option>`; }).join('');
+    + opts.map(e => { const sw = emoteSwapOn(hero, e.id); return `<option value="${e.id}">${esc(e.name || 'Unnamed emote ' + e.id)}${sw ? esc(' (swapped: plays ' + emoteName(sw.src) + ')') : ''}</option>`; }).join('');
   sel.value = V.animChoice || '';
 }
 // the switched-on, built emote swap a hero's emote plays through (the game plays its source)
 function emoteSwapOn(hero, id) { return (S.swaps || []).find(s => s.kind === 'emote' && s.enabled && s.builtAt > 0 && s.dst === id && (s.hero || s.dst.slice(0, 4)) === hero); }
 $('vAnimPick').addEventListener('focus', () => { if (!EMOTES) fillAnimPick(); });
-$('vAnimPick').addEventListener('change', () => loadAnims(V.seq, true, $('vAnimPick').value));
+$('vAnimPick').addEventListener('change', () => { const e = $('vAnimPick').value; loadAnims(V.seq, true, e); loadCmpAnims(V.seq, e); });
 // the view fitted to the pose (a floating hero is higher than his rest pose): bounds of
 // the posed model, each figure's footprint
 function fitPosed(keepView) {
@@ -940,7 +990,7 @@ function fitPosed(keepView) {
 // how far a figure's head has moved up since the view was fitted (framing follows it)
 function headLift(body) { const m = V.meshes.find(m => m.sk && m.sk.anim && m.sk.head >= 0 && m.body === body); return m ? m.sk.lift - (m.sk.fitLift || 0) : 0; }
 // every skinned mesh's bones at the current time, into its bone texture
-function poseViewer(gl) {
+function poseViewer(gl, list = V.meshes) {
   const C = (m, dx) => { // Unreal space -> the viewer's, for a pose relative to the rest pose
     const o = new Array(16), sw = [0, 2, 1, 3];
     for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c * 4 + r] = m[sw[c] * 4 + sw[r]];
@@ -948,7 +998,7 @@ function poseViewer(gl) {
     for (let r = 0; r < 3; r++) o[12 + r] += dx * ((r === 0 ? 1 : 0) - o[r]);
     return o;
   };
-  for (const m of V.meshes) {
+  for (const m of list) {
     const sk = m.sk;
     if (!sk || !sk.anim) continue;
     const A = sk.anim, span = A.loops ? A.samples : Math.max(1, A.samples - 1);
@@ -986,30 +1036,107 @@ function poseViewer(gl) {
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 4, sk.nb, gl.RGBA, gl.FLOAT, sk.data);
   }
 }
+// shading normals: the model's own (as the game shades it), turned to match the triangles; or,
+// for a model without them, the triangles' normals joined across seams (a model's vertices are
+// split wherever its texture layout is, and averaging only within each piece showed every seam
+// as a crease), keeping real creases (more than 60 degrees) sharp
+function viewerNormals(me, pos, nor, n) {
+  if (me.normals) {
+    const g = b64arr(me.normals, Int8Array);
+    if (g.length === 3 * n) {
+      let agree = 0, oppose = 0;
+      for (let k = 0; k < n; k += Math.max(1, Math.floor(n / 4000))) {
+        const d = nor[3 * k] * g[3 * k] + nor[3 * k + 1] * g[3 * k + 2] + nor[3 * k + 2] * g[3 * k + 1]; // theirs as (x, z, y), like the positions
+        if (d > 0) agree++; else if (d < 0) oppose++;
+      }
+      if (Math.max(agree, oppose) > 0.75 * (agree + oppose)) {
+        const sg = agree >= oppose ? 1 : -1;
+        for (let k = 0; k < n; k++) { nor[3 * k] = sg * g[3 * k]; nor[3 * k + 1] = sg * g[3 * k + 2]; nor[3 * k + 2] = sg * g[3 * k + 1]; }
+        return;
+      }
+    }
+  }
+  const groups = new Map();
+  for (let k = 0; k < n; k++) {
+    const key = Math.round(pos[3 * k] * 1e3) + ',' + Math.round(pos[3 * k + 1] * 1e3) + ',' + Math.round(pos[3 * k + 2] * 1e3);
+    const g = groups.get(key); if (g) g.push(k); else groups.set(key, [k]);
+  }
+  const src = nor.slice();
+  for (const g of groups.values()) {
+    if (g.length < 2) continue;
+    for (const k of g) {
+      const ax = src[3 * k], ay = src[3 * k + 1], az = src[3 * k + 2], la = Math.hypot(ax, ay, az) || 1;
+      let sx = 0, sy = 0, sz = 0;
+      for (const j of g) {
+        const bx = src[3 * j], by = src[3 * j + 1], bz = src[3 * j + 2], lb = Math.hypot(bx, by, bz) || 1;
+        if ((ax * bx + ay * by + az * bz) / (la * lb) > 0.5) { sx += bx / lb; sy += by / lb; sz += bz / lb; }
+      }
+      nor[3 * k] = sx; nor[3 * k + 1] = sy; nor[3 * k + 2] = sz;
+    }
+  }
+}
+// a preview's meshes as the viewer places them: Unreal's axes turned upright, two bodies side by side
+function viewerParts(m) {
+  // positions: Unreal's (x forward, y right, z up) as (x, z, y), upright, facing the camera
+  const parts = m.meshes.map(me => {
+    const raw = b64arr(me.positions, Float32Array), n = raw.length / 3, pos = new Float32Array(raw.length);
+    for (let i = 0; i < n; i++) { pos[3 * i] = raw[3 * i]; pos[3 * i + 1] = raw[3 * i + 2]; pos[3 * i + 2] = raw[3 * i + 1]; }
+    return { me, pos, n, dx: 0 };
+  });
+  // one group per body; with two or more, side by side along x with a gap
+  const bodies = [...new Set(parts.map(p => p.me.body || ''))].sort();
+  if (bodies.length > 1) {
+    const named = bodies.filter(b => b);
+    const groups = named.map(b => parts.filter(p => (p.me.body || named[0]) === b));
+    const boxes = groups.map(g => { let lo = 1e9, hi = -1e9; for (const p of g) for (let i = 0; i < p.n; i++) { lo = Math.min(lo, p.pos[3 * i]); hi = Math.max(hi, p.pos[3 * i]); } return [lo, hi]; });
+    const gap = Math.max(...boxes.map(b => b[1] - b[0])) * 0.25;
+    let x = 0; const at = boxes.map(b => { const w = b[1] - b[0], c = x + w / 2; x += w + gap; return c - (b[0] + b[1]) / 2; });
+    const shift = x - gap; // total width
+    groups.forEach((g, gi) => { for (const p of g) { p.dx = at[gi] - shift / 2; for (let i = 0; i < p.n; i++) p.pos[3 * i] += p.dx; } });
+  }
+  return parts;
+}
+// the GPU buffers of placed meshes; their textures go into texs (shared by key)
+function viewerMeshes(gl, parts, texs) {
+  return parts.map(({ me, pos, n, dx }) => {
+    const idx = b64arr(me.indices, Uint32Array), uv = me.uvs ? b64arr(me.uvs, Float32Array) : new Float32Array(2 * n);
+    const nor = new Float32Array(pos.length);
+    for (let i = 0; i < idx.length; i += 3) {
+      const a = 3 * idx[i], b = 3 * idx[i + 1], c = 3 * idx[i + 2];
+      const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], vx = pos[c] - pos[a], vy = pos[c + 1] - pos[a + 1], vz = pos[c + 2] - pos[a + 2];
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      for (const j of [a, b, c]) { nor[j] += nx; nor[j + 1] += ny; nor[j + 2] += nz; }
+    }
+    viewerNormals(me, pos, nor, n);
+    const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+    for (const [d, name, size] of [[pos, 'aPos', 3], [nor, 'aNor', 3], [uv.length === 2 * n ? uv : new Float32Array(2 * n), 'aUV', 2]]) {
+      const loc = gl.getAttribLocation(V.prog, name), bo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, bo); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
+    }
+    const tl = gl.getAttribLocation(V.prog, 'aTint');
+    if (me.tint) {
+      const tb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, tb); gl.bufferData(gl.ARRAY_BUFFER, b64arr(me.tint, Uint8Array), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(tl); gl.vertexAttribPointer(tl, 3, gl.UNSIGNED_BYTE, true, 0, 0);
+    } else { gl.disableVertexAttribArray(tl); gl.vertexAttrib3f(tl, 0.5, 0.5, 0.5); }
+    const sk = me.skin ? viewerSkin(gl, me.skin, n, dx) : null;
+    if (sk) { sk.joints = b64arr(me.skin.joints, Uint16Array); sk.weights = b64arr(me.skin.weights, Uint8Array); }
+    if (!sk) for (const a of ['aJ0', 'aJ1', 'aW0', 'aW1']) { const l = gl.getAttribLocation(V.prog, a); gl.disableVertexAttribArray(l); gl.vertexAttrib4f(l, 0, 0, 0, 0); }
+    const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    for (const s of me.sections) for (const k of [s.tex, s.shine, s.glow]) if (k && !texs[k]) texs[k] = viewerTexture(gl, k);
+    // a model whose colours weren't found is still shown, in grey
+    return { vao, sections: me.sections, plain: !me.sections.some(s => s.tex), from: me.from || '', name: me.name, body: me.body || '', sk, pos };
+  });
+}
 async function loadViewer(keepView) {
   const seq = ++V.seq;
-  $('vMsg').textContent = { all: 'Reading the model with your mods…', swaps: 'Reading the model with your swaps…' }[V.mods] || 'Reading the game\'s own model…'; V.meshes = []; drawViewer();
+  $('vMsg').textContent = 'Reading the model with your mods…'; V.meshes = []; V.cmp = null; V.cmpSeq = 0; V.animChoice = ''; showSplit(); drawViewer();
+  if (cmpWanted()) loadCmp(seq); // known to be modded: the game's own model is read alongside
   try {
-    const m = await api(`/api/preview?skin=${V.skin}&lobby=1&mods=${{ all: 1, swaps: 'swaps' }[V.mods] || 0}`);
+    const m = await api(`/api/preview?skin=${V.skin}&lobby=${V.model === 'game' ? 0 : 1}&mods=1`);
     if (seq !== V.seq) return;
     const gl = viewerGL();
-    // positions: Unreal's (x forward, y right, z up) as (x, z, y), upright, facing the camera
-    const parts = m.meshes.map(me => {
-      const raw = b64arr(me.positions, Float32Array), n = raw.length / 3, pos = new Float32Array(raw.length);
-      for (let i = 0; i < n; i++) { pos[3 * i] = raw[3 * i]; pos[3 * i + 1] = raw[3 * i + 2]; pos[3 * i + 2] = raw[3 * i + 1]; }
-      return { me, pos, n, dx: 0 };
-    });
-    // one group per body; with two or more, side by side along x with a gap
-    const bodies = [...new Set(parts.map(p => p.me.body || ''))].sort();
-    if (bodies.length > 1) {
-      const named = bodies.filter(b => b);
-      const groups = named.map(b => parts.filter(p => (p.me.body || named[0]) === b));
-      const boxes = groups.map(g => { let lo = 1e9, hi = -1e9; for (const p of g) for (let i = 0; i < p.n; i++) { lo = Math.min(lo, p.pos[3 * i]); hi = Math.max(hi, p.pos[3 * i]); } return [lo, hi]; });
-      const gap = Math.max(...boxes.map(b => b[1] - b[0])) * 0.25;
-      let x = 0; const at = boxes.map(b => { const w = b[1] - b[0], c = x + w / 2; x += w + gap; return c - (b[0] + b[1]) / 2; });
-      const shift = x - gap; // total width
-      groups.forEach((g, gi) => { for (const p of g) { p.dx = at[gi] - shift / 2; for (let i = 0; i < p.n; i++) p.pos[3 * i] += p.dx; } });
-    }
+    const parts = viewerParts(m);
     let lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
     for (const p of parts) for (let i = 0; i < p.n; i++) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p.pos[3 * i + k]); hi[k] = Math.max(hi[k], p.pos[3 * i + k]); }
     // each figure's footprint, for its floor shadow
@@ -1020,34 +1147,7 @@ async function loadViewer(keepView) {
     }
     V.groups = Object.entries(byBody).map(([k, g]) => (g.body = k, g)).sort((a, b) => a[0] - b[0]); V.focus = 0; V.lastFrame = '';
     const texs = {};
-    V.meshes = parts.map(({ me, pos, n, dx }) => {
-      const idx = b64arr(me.indices, Uint32Array), uv = me.uvs ? b64arr(me.uvs, Float32Array) : new Float32Array(2 * n);
-      const nor = new Float32Array(pos.length);
-      for (let i = 0; i < idx.length; i += 3) {
-        const a = 3 * idx[i], b = 3 * idx[i + 1], c = 3 * idx[i + 2];
-        const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], vx = pos[c] - pos[a], vy = pos[c + 1] - pos[a + 1], vz = pos[c + 2] - pos[a + 2];
-        const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-        for (const j of [a, b, c]) { nor[j] += nx; nor[j + 1] += ny; nor[j + 2] += nz; }
-      }
-      const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
-      for (const [d, name, size] of [[pos, 'aPos', 3], [nor, 'aNor', 3], [uv.length === 2 * n ? uv : new Float32Array(2 * n), 'aUV', 2]]) {
-        const loc = gl.getAttribLocation(V.prog, name), bo = gl.createBuffer();
-        gl.bindBuffer(gl.ARRAY_BUFFER, bo); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
-      }
-      const tl = gl.getAttribLocation(V.prog, 'aTint');
-      if (me.tint) {
-        const tb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, tb); gl.bufferData(gl.ARRAY_BUFFER, b64arr(me.tint, Uint8Array), gl.STATIC_DRAW);
-        gl.enableVertexAttribArray(tl); gl.vertexAttribPointer(tl, 3, gl.UNSIGNED_BYTE, true, 0, 0);
-      } else { gl.disableVertexAttribArray(tl); gl.vertexAttrib3f(tl, 0.5, 0.5, 0.5); }
-      const sk = me.skin ? viewerSkin(gl, me.skin, n, dx) : null;
-      if (sk) { sk.joints = b64arr(me.skin.joints, Uint16Array); sk.weights = b64arr(me.skin.weights, Uint8Array); }
-      if (!sk) for (const a of ['aJ0', 'aJ1', 'aW0', 'aW1']) { const l = gl.getAttribLocation(V.prog, a); gl.disableVertexAttribArray(l); gl.vertexAttrib4f(l, 0, 0, 0, 0); }
-      const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
-      gl.bindVertexArray(null);
-      for (const s of me.sections) for (const k of [s.tex, s.shine, s.glow]) if (k && !texs[k]) texs[k] = viewerTexture(gl, k);
-      // a model whose colours weren't found is still shown, in grey
-      return { vao, sections: me.sections, plain: !me.sections.some(s => s.tex), from: me.from || '', name: me.name, body: me.body || '', sk, pos };
-    });
+    V.meshes = viewerMeshes(gl, parts, texs);
     V.textures = texs; V.lo = lo; V.hi = hi; V.floorY = lo[1];
     if (!keepView) { V.hidden = new Set(); V.sel = null; }
     V.hover = null; buildPartList();
@@ -1061,9 +1161,33 @@ async function loadViewer(keepView) {
     $('vMsg').textContent = '';
     loadAnims(seq, keepView);
     $('vNote').textContent = 'Drag to turn, scroll to zoom, right-drag (or Shift + drag) or the slider to move up and down, double-click to reset.'
-      + (missing ? ` ${missing} effect layer(s) (rim light, eye shine and the like) aren't drawn.` : '') + (plain ? ` ${plain} model(s) shown in grey: their colours weren't found.` : '') + (m.lobby ? '' : ' This skin has no separate lobby model: this is its in-match one.') + ((m.notes || []).length ? ' (' + m.notes.join('; ') + ')' : '');
+      + (missing ? ` ${missing} effect layer(s) (rim light, eye shine and the like) aren't drawn.` : '') + (plain ? ` ${plain} model(s) shown in grey: their colours weren't found.` : '') + (m.lobby || V.model === 'game' || (m.notes || []).some(n => n.includes('in-game model')) ? '' : ' This skin has no separate lobby model: this is its in-match one.') + ((m.notes || []).length ? ' (' + m.notes.join('; ') + ')' : '');
     drawViewer();
+    if (V.cmpSeq !== seq && (m.modded || cmpWanted())) loadCmp(seq);
+    else if (V.cmpBusy) $('vNote').textContent += CMP_NOTE;
   } catch (e) { if (seq === V.seq) $('vMsg').textContent = e.message; }
+}
+// the game's own model for the before / after split: read alongside the one with mods when
+// the skin is known to be modded (or an emote swap changes its animation), else after it
+const CMP_NOTE = ' Reading the game\'s own model for the before / after view…';
+function cmpWanted() {
+  const hero = V.skin.slice(0, 4);
+  return skinInfo(V.skin).status !== '—' || (S.swaps || []).some(x => x.kind === 'emote' && x.enabled && x.builtAt > 0 && (x.hero || x.dst.slice(0, 4)) === hero);
+}
+async function loadCmp(seq) {
+  const note = t => { $('vNote').textContent = $('vNote').textContent.replace(CMP_NOTE, t); };
+  V.cmpSeq = seq; V.cmpBusy = true;
+  if (!$('vNote').textContent.includes(CMP_NOTE)) $('vNote').textContent += CMP_NOTE;
+  try {
+    const m = await api(`/api/preview?skin=${V.skin}&lobby=${V.model === 'game' ? 0 : 1}&mods=0`);
+    if (seq !== V.seq) return;
+    const texs = {};
+    V.cmp = { meshes: viewerMeshes(viewerGL(), viewerParts(m), texs), textures: texs,
+      hasGlow: m.meshes.some(me => me.sections.some(s => s.glow || (s.baseGlow || []).some(x => x > 0))) };
+    note(''); showSplit(); drawViewer();
+    loadCmpAnims(seq, V.animChoice || '');
+  } catch (e) { if (seq === V.seq) note(' Before / after isn\'t available: ' + e.message); }
+  finally { if (seq === V.seq) V.cmpBusy = false; }
 }
 function resetView() { V.yaw = 0; V.pitch = 0.05; V.dist = V.radius * 2.6; V.pan = [0, 0, 0]; syncHeight(); }
 function syncHeight() { const h = $('vHeight'), span = (V.hi[1] - V.lo[1]) || 1; h.value = Math.round(500 + 1000 * V.pan[1] / span); }
@@ -1115,9 +1239,9 @@ function drawViewer() {
   // solid parts (and the dense middle of strands), then see-through ones over them
   const uHi = U('uHi'), uPick = U('uPick'), uSkin = U('uSkin');
   gl.uniform1i(U('uBones'), 3);
-  poseViewer(gl);
-  const pass = (pick) => {
-    V.meshes.forEach((m, mi) => {
+  // one model's passes; own: the model with mods (its parts can be hidden, picked and highlighted)
+  const passOf = (meshes, textures, own) => (pick) => {
+    meshes.forEach((m, mi) => {
       gl.bindVertexArray(m.vao);
       const posed = !!(m.sk && m.sk.anim);
       gl.uniform1i(uSkin, posed ? 1 : 0);
@@ -1126,19 +1250,19 @@ function drawViewer() {
         // parts without a colour texture are effect layers (rim light, eye shine): left out
         if (s.weapon && !V.weapons) return;
         const id = mi + ':' + si;
-        if (V.hidden.has(id)) return;
-        const tex = m.plain ? greyTexture(gl) : s.tex && V.textures[s.tex];
+        if (own && V.hidden.has(id)) return;
+        const tex = m.plain ? greyTexture(gl) : s.tex && textures[s.tex];
         if (!tex) return;
         const mode = pick(m.plain ? {} : s);
         if (mode < 0) return;
-        gl.uniform1i(uHi, id === V.sel || id === V.hover ? 1 : 0);
-        const pid = V.pickIds.indexOf(id) + 1;
+        gl.uniform1i(uHi, own && (id === V.sel || id === V.hover) ? 1 : 0);
+        const pid = own ? V.pickIds.indexOf(id) + 1 : 0;
         gl.uniform3f(uPick, (pid & 255) / 255, (pid >> 8 & 255) / 255, 0);
         gl.uniform1i(uMode, mode); gl.uniform1f(uOp, s.opacity || 1);
-        const shine = !m.plain && s.shine && V.textures[s.shine];
+        const shine = !m.plain && s.shine && textures[s.shine];
         gl.uniform1i(uHasShine, shine ? 1 : 0);
         if (shine) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, shine); gl.uniform3fv(uRefl, s.refl || [0, 0, 0]); gl.activeTexture(gl.TEXTURE0); }
-        const glowTex = !m.plain && s.glow && V.textures[s.glow];
+        const glowTex = !m.plain && s.glow && textures[s.glow];
         gl.uniform1i(uHasGlow, glowTex ? 1 : 0); gl.uniform3fv(uGlow, glowTex ? s.glowColor : [0, 0, 0]); gl.uniform3fv(uBaseGlow, m.plain ? [0, 0, 0] : s.baseGlow || [0, 0, 0]);
         if (glowTex) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, glowTex); gl.activeTexture(gl.TEXTURE0); }
         gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -1146,20 +1270,33 @@ function drawViewer() {
       });
     });
   };
-  V.pass = pass;
-  gl.disable(gl.BLEND); gl.depthMask(true);
-  pass(s => s.cutout ? 1 : s.blend ? -1 : 0);
-  gl.bindVertexArray(null);
-  drawFloor(mul4(proj, view));
-  gl.useProgram(V.prog);
-  gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
-  pass(s => s.cutout ? 2 : s.blend ? 3 : -1);
-  gl.depthMask(true); gl.disable(gl.BLEND);
-  gl.bindVertexArray(null);
-  if (V.hasGlow) drawGlow(gl, w, h, pass);
+  // a model drawn whole, or only inside clip (x, y, w, h): solid parts, floor, see-through parts, glow
+  const scene = (meshes, textures, own, glow, clip) => {
+    if (clip) { gl.enable(gl.SCISSOR_TEST); gl.scissor(clip[0], clip[1], clip[2], clip[3]); }
+    gl.useProgram(V.prog);
+    poseViewer(gl, meshes);
+    const pass = passOf(meshes, textures, own);
+    gl.disable(gl.BLEND); gl.depthMask(true);
+    pass(s => s.cutout ? 1 : s.blend ? -1 : 0);
+    gl.bindVertexArray(null);
+    drawFloor(mul4(proj, view));
+    gl.useProgram(V.prog);
+    gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+    pass(s => s.cutout ? 2 : s.blend ? 3 : -1);
+    gl.depthMask(true); gl.disable(gl.BLEND);
+    gl.bindVertexArray(null);
+    gl.disable(gl.SCISSOR_TEST);
+    if (glow) drawGlow(gl, w, h, pass, clip);
+  };
+  V.pass = passOf(V.meshes, V.textures, true); // for picking
+  if (splitOn()) { // the game's own model left of the line, the one with mods right of it
+    const sx = Math.round(V.split * w);
+    if (sx > 0) scene(V.cmp.meshes, V.cmp.textures, false, V.cmp.hasGlow, [0, 0, sx, h]);
+    if (sx < w) scene(V.meshes, V.textures, true, V.hasGlow, [sx, 0, w - sx, h]);
+  } else scene(V.meshes, V.textures, true, V.hasGlow, null);
 }
 // the halo around glowing parts: the glow alone at half size, blurred, added over the view
-function drawGlow(gl, w, h, pass) {
+function drawGlow(gl, w, h, pass, clip) {
   const bw = Math.max(1, w >> 1), bh = Math.max(1, h >> 1);
   if (!V.bl || V.bl.w !== bw || V.bl.h !== bh) {
     const tex = () => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, bw, bh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
@@ -1202,9 +1339,10 @@ void main() { vec3 c = texture(uT, vU).rgb * 1.6; o = vec4(c, max(c.r, max(c.g, 
   for (const k of [1, 2.5]) { blur(B.a, B.fb, k, 0); blur(B.b, B.fa, 0, k); }
   // added over the view
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h);
+  if (clip) { gl.enable(gl.SCISSOR_TEST); gl.scissor(clip[0], clip[1], clip[2], clip[3]); }
   gl.useProgram(P.add); gl.bindTexture(gl.TEXTURE_2D, B.a); gl.uniform1i(gl.getUniformLocation(P.add, 'uT'), 0);
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.drawArrays(gl.TRIANGLES, 0, 3);
-  gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.bindVertexArray(null); gl.clearColor(0, 0, 0, 0);
+  gl.disable(gl.SCISSOR_TEST); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.bindVertexArray(null); gl.clearColor(0, 0, 0, 0);
 }
 // a soft shadow on the floor under each figure
 function drawFloor(mvp) {
@@ -1330,6 +1468,7 @@ function selectPart(id) {
 function pickAt(x, y) {
   const gl = V.gl, cv = $('vCanvas');
   if (!gl || !V.pass || !V.meshes.length) return null;
+  if (splitOn() && x - cv.getBoundingClientRect().left < V.split * cv.getBoundingClientRect().width) return null; // the game's own model: nothing to pick
   const w = cv.width, h = cv.height;
   if (!V.pk || V.pk.w !== w || V.pk.h !== h) {
     const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
@@ -1415,17 +1554,18 @@ $('vShotMenu').onclick = async e => {
   $('vShotMenu').hidden = true; $('vShot').setAttribute('aria-expanded', 'false');
   if (b.dataset.shot === 'open') { api('/api/open?what=shots'); return; }
   if (!V.meshes.length) return;
-  drawViewer();
+  V.noSplit = true; drawViewer(); V.noSplit = false; // the model with mods, without the split
   const gc = $('vCanvas'); let out = gc;
   if (b.dataset.shot === 'bg') { out = document.createElement('canvas'); out.width = gc.width; out.height = gc.height; const x = out.getContext('2d'); paintBg(x, out.width, out.height); x.drawImage(gc, 0, 0); }
   const png = out.toDataURL('image/png');
+  drawViewer(); // the split back
   try { const r = await api('/api/preview/shot', { name: $('vTitle').textContent.replace(' · 3D view', ''), png }); toast('Saved to Pictures › Rivals Skin Changer'); }
   catch (err) { toast(err.message, true); }
 };
 
 // ---- swaps view ----
 function swapRow(s) {
-  const st = !s.builtAt ? ['Failed', 'b-bad'] : s.stale === 'missing' ? ['Files missing · Rebuild', 'b-bad'] : s.stale === 'format' ? ['Rebuild: won\'t load', 'b-bad'] : s.stale === 'game' ? ['Rebuild: game updated', 'b-warn'] : s.stale === 'app' ? ['Rebuild: MVP update', 'b-warn'] : s.stale === 'mods' ? ['Rebuild: mods changed', 'b-warn'] : s.enabled ? ['On', 'b-ok'] : ['Off', 'b-off'];
+  const st = !s.builtAt ? ['Failed', 'b-bad'] : s.stale === 'missing' ? ['Files missing · Rebuild', 'b-bad'] : s.stale === 'format' ? ['Rebuild: won\'t load', 'b-bad'] : s.stale === 'unsafe' ? ['Rebuild: can crash', 'b-bad'] : s.stale === 'game' ? ['Rebuild: game updated', 'b-warn'] : s.stale === 'app' ? ['Rebuild: MVP update', 'b-warn'] : s.stale === 'mods' ? ['Rebuild: mods changed', 'b-warn'] : s.enabled ? ['On', 'b-ok'] : ['Off', 'b-off'];
   const emote = s.kind === 'emote' || s.kind === 'mvp';
   const what = s.fit === 'anim' ? (s.kind === 'mvp' ? 'MVP' : 'Emote') + ' · animation\'s build' : s.kind === 'mvp' ? 'MVP' : emote ? 'Emote' : [s.parts.model && 'Model', s.parts.fx && 'FX', s.parts.anims && 'Anims', s.parts.sounds && 'Sounds & voice', !s.parts.noShow && 'Lobby look'].filter(Boolean).join(' · ');
   const eh = s.hero || s.dst.slice(0, 4);
@@ -2177,14 +2317,20 @@ function renderCrash() {
   const day = when.toDateString() === new Date().toDateString() ? '' : ' on ' + when.toLocaleDateString();
   const all = c.suspects || [], on = all.filter(x => x.enabled && !x.since), off = all.filter(x => !x.enabled && !x.since), since = all.filter(x => x.since);
   const why = (c.message || '').replace(/\s+/g, ' ').slice(0, 400);
-  const lead = on.length ? `The game crashed at ${t}${day} loading a file from <strong>${esc(on.map(x => x.name).join(', '))}</strong>.`
+  const via = on.filter(x => x.via), direct = on.filter(x => !x.via);
+  const lead = direct.length ? `The game crashed at ${t}${day} loading a file from <strong>${esc(direct.map(x => x.name).join(', '))}</strong>.`
+    : via.length ? `The game crashed at ${t}${day} loading one of its own files that is built on ${esc(via[0].via)}, which <strong>${esc(via.map(x => x.name).join(', '))}</strong> change${via.length > 1 ? '' : 's'}.${via.some(x => x.swapId) ? ' Rebuilding the swap fixes it.' : ' Turn it off, or look for an update of it.'}`
     : since.length ? `The game crashed at ${t}${day} loading a file from ${esc(since.map(x => x.name).join(', '))}. ${since.length > 1 ? 'They have' : 'It has'} been rebuilt or updated since, so this is probably fixed.`
     : off.length ? `The game crashed at ${t}${day} loading a file from ${esc(off.map(x => x.name).join(', '))}, which is off now.`
     : `The game crashed at ${t}${day}. The crash report doesn't name any of your mods.`;
   bar.innerHTML = `<div class="msg"><div>${lead}</div>${why ? `<div class="why" title="${esc(c.message)}">${esc(why)}</div>` : ''}</div>
-    <div class="acts-r">${on.map(x => `<button class="btn sm danger" data-crashoff="${esc(x.key)}">Turn off ${esc(x.name)}</button>`).join('')}<button class="btn sm" id="crashOk">Dismiss</button></div>`;
+    <div class="acts-r">${on.filter(x => x.swapId).map(x => `<button class="btn sm" data-crashrebuild="${esc(x.swapId)}">Rebuild ${esc(x.name)}</button>`).join('')}${on.map(x => `<button class="btn sm danger" data-crashoff="${esc(x.key)}">Turn off ${esc(x.name)}</button>`).join('')}<button class="btn sm" id="crashOk">Dismiss</button></div>`;
   bar.hidden = false;
   $('crashOk').onclick = run(async () => { S = await api('/api/crash/dismiss', { id: c.id }); refreshAll(); });
+  for (const b of bar.querySelectorAll('[data-crashrebuild]')) b.onclick = run(async () => {
+    await rebuild([b.dataset.crashrebuild]);
+    S = await api('/api/crash/dismiss', { id: c.id }); refreshAll();
+  });
   for (const b of bar.querySelectorAll('[data-crashoff]')) b.onclick = run(async () => {
     const x = on.find(y => y.key === b.dataset.crashoff);
     if (x.swapId) await api('/api/swaps/toggle', { id: x.swapId, on: false }); else await api('/api/mods/toggle', { key: x.key, on: false });

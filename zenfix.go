@@ -513,13 +513,43 @@ type zenPkg struct {
 
 func (z *zenPkg) u32(at int) int { return int(binary.LittleEndian.Uint32(z.d[at:])) }
 
+// zenNamesAt is where a zen package's name map starts: right after the summary, or after the
+// versioning info that follows it in a package cooked with versions (a mod cooked that way so
+// the game reads its properties by name, like the bunny suit). The versioning info is the zen
+// version, the package version (UE4, UE5), the licensee version and the custom versions (a
+// count, then a GUID and a version each). Every offset in the summary counts from the start,
+// so nothing else about the package moves.
+func zenNamesAt(d []byte) (int, error) {
+	le := binary.LittleEndian
+	if len(d) < zenSummaryEnd {
+		return 0, errors.New("package is cut short")
+	}
+	switch le.Uint32(d) {
+	case 0:
+		return zenSummaryEnd, nil
+	case 1:
+	default:
+		return 0, errors.New("unexpected package layout")
+	}
+	p := zenSummaryEnd + 4 + 8 + 4
+	if p+4 > len(d) {
+		return 0, errors.New("package is cut short")
+	}
+	n := int(int32(le.Uint32(d[p:])))
+	if n < 0 || n > 4096 || p+4+20*n > len(d) {
+		return 0, errors.New("unexpected versioning info")
+	}
+	return p + 4 + 20*n, nil
+}
+
 func (z *zenPkg) check() error {
 	d := z.d
-	if len(d) < zenSummaryEnd || binary.LittleEndian.Uint32(d) != 0 {
-		return errors.New("package has versioning info or is cut short")
+	names, err := zenNamesAt(d)
+	if err != nil {
+		return err
 	}
 	hs := z.u32(zenHeaderSize)
-	prev := zenSummaryEnd
+	prev := names
 	for at := zenHashesAt; at <= zenPkgNamesAt; at += 4 {
 		v := z.u32(at)
 		if v < prev || v > hs {
@@ -613,7 +643,8 @@ func moveZenPackage(d []byte, from, to string) ([]byte, map[uint64]uint64, error
 		return nil, nil, err
 	}
 	le := binary.LittleEndian
-	nm, err := readZenNameBatch(z.d, zenSummaryEnd)
+	at, _ := zenNamesAt(z.d) // check() above read it already
+	nm, err := readZenNameBatch(z.d, at)
 	if err != nil {
 		return nil, nil, err
 	}

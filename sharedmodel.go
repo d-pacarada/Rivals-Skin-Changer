@@ -45,7 +45,7 @@ func (m *skinModels) model(skin string, lobby bool) string {
 	if lobby {
 		name += "_Lobby"
 	}
-	for _, dir := range []string{"Meshes/", "Mesh/"} {
+	for _, dir := range meshDirs {
 		if p := m.root(skin) + dir + name; m.ids[packageID(p)] {
 			return p
 		}
@@ -144,10 +144,10 @@ func (m *skinModels) borrowers(dst string, lobby bool) []string {
 }
 
 // modelRel says whether a swapped file is a skin's own model ("Meshes/SK_<hero>_<skin>"
-// or its _Lobby), the files the game finds by folder.
+// or its _Lobby, in whichever model folder the skin uses), the files the game finds by folder.
 func modelRel(rel, hero, skin string) (lobby, ok bool) {
 	dir, name := path.Split(rel)
-	if dir != "Meshes/" && dir != "Mesh/" {
+	if !contains(meshDirs, dir) {
 		return false, false
 	}
 	switch name {

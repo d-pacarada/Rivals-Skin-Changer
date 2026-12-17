@@ -275,6 +275,7 @@ func buildOneLog(paks string, sw Swap, jlog Logger) (Swap, error) {
 	r.Log = jlog
 	jlog("")
 	mods := ScanMods(paks, r, true)
+	known := swapKnown(paks, r.AES, mods) // what the built swap may load from outside itself (swapcheck.go)
 	var res BuildResult
 	var err error
 	var chain []string
@@ -288,6 +289,7 @@ func buildOneLog(paks string, sw Swap, jlog Logger) (Swap, error) {
 		res, err = BuildMVPSwap(BuildInput{
 			Swap: sw, Paks: paks, WorkDir: workDir(paks), OutDir: filepath.Join(dataDir, "built"),
 			Retoc: r, Log: jlog, EmoteEdits: edits, ShownSkins: shownSkins(all), SkinPairs: showPairs(all),
+			Known: known,
 		})
 	} else if sw.Kind == "emote" {
 		hero := sw.EmoteHero()
@@ -310,14 +312,14 @@ func buildOneLog(paks string, sw Swap, jlog Logger) (Swap, error) {
 		res, err = BuildEmoteSwap(BuildInput{
 			Swap: sw, Paks: paks, WorkDir: workDir(paks), OutDir: filepath.Join(dataDir, "built"),
 			ChainMods: chain, Retoc: r, Log: jlog, EmoteFiles: files, HeroSkins: skins, SrcEmoteFiles: srcFiles,
-			EmoteEdits: edits,
+			EmoteEdits: edits, Known: known,
 		})
 	} else {
 		jlog("▶ %s → %s", skinLabel(sw.Src), skinLabel(sw.Dst))
 		chain = chainFrom(mods, sw.Src)
 		res, err = BuildSwap(BuildInput{
 			Swap: sw, Paks: paks, WorkDir: workDir(paks), OutDir: filepath.Join(dataDir, "built"),
-			ChainMods: chain, Retoc: r, Log: jlog,
+			ChainMods: chain, HelperMods: helperMods(mods, chain, paks), Retoc: r, Log: jlog, Known: known,
 			ChainFor: func(skin string) []string { return chainFrom(mods, skin) },
 		})
 	}
@@ -508,8 +510,16 @@ func swapFormat(sw Swap) string {
 	if crossEmote(sw) {
 		return crossEmoteFormat
 	}
+	if sw.Kind == "" && sw.Parts.FX {
+		return fxFormat
+	}
 	return ""
 }
+
+// fxFormat marks skin swaps whose effects only repoint the Default cues' assets. Older ones
+// could swap a Default cue for another class, which crashes the game when another skin's
+// cue built on it loads; they ask for a rebuild.
+const fxFormat = "|fx-2"
 
 // mvpFormat marks MVP swaps built the current way (with the played MVP's stage; ending in
 // colour where its painting would be another skin's); older ones ask for a rebuild.
@@ -677,6 +687,8 @@ func statusPayload() map[string]any {
 			sw.Stale = "missing" // its mod files were deleted outside the app
 		} else if m != nil && m.Load != "" {
 			sw.Stale = "format"
+		} else if sw.Kind == "" && sw.Parts.FX && !strings.Contains(sw.ChainFP, fxFormat) {
+			sw.Stale = "unsafe"
 		} else if sw.GameFP != "" && fp != "" && sw.GameFP != fp {
 			sw.Stale = "game"
 		} else if sw.Kind == "mvp" && !strings.Contains(sw.ChainFP, mvpFormat) {
@@ -727,7 +739,11 @@ func statusPayload() map[string]any {
 	var crash *CrashInfo
 	if ci := latestCrash(); ci != nil && ci.ID != s.CrashSeen && time.Since(ci.Time) < 7*24*time.Hour {
 		c := *ci
-		c.Suspects = crashSuspects(ci, mods, s.Swaps)
+		var deps map[string][]string
+		if found {
+			deps = crashBuildsOn(ci, paks, retoc())
+		}
+		c.Suspects = crashSuspects(ci, mods, s.Swaps, deps)
 		crash = &c
 	}
 	for i := range s.Profiles {
@@ -1836,6 +1852,13 @@ func routes() *http.ServeMux {
 			return
 		}
 		writeJSON(w, map[string]string{"path": p})
+	}))
+	mux.HandleFunc("/api/preview/warm", auth(func(w http.ResponseWriter, r *http.Request) {
+		s := snapshot()
+		if skin := r.URL.Query().Get("skin"); validPaks(s.Paks) && len(skin) == 7 {
+			warmPreview(s.Paks, skin)
+		}
+		writeJSON(w, map[string]any{})
 	}))
 	mux.HandleFunc("/api/preview/tex", auth(func(w http.ResponseWriter, r *http.Request) {
 		b, ok := previewTexture(r.URL.Query().Get("k"))

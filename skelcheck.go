@@ -31,7 +31,8 @@ func zenExportData(d []byte) (names []string, exps []struct {
 	if err := z.check(); err != nil {
 		return nil, nil, err
 	}
-	nm, err := readZenNameBatch(d, zenSummaryEnd)
+	at, _ := zenNamesAt(d) // check() above read it already
+	nm, err := readZenNameBatch(d, at)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -194,7 +195,7 @@ func checkSkeletons(pkgs []string, uses map[string][]string, src skelSource) []S
 	return out
 }
 
-var skelMeshRe = regexp.MustCompile(`^/Game/Marvel/Characters/(\d{4})/(\d{7})/Meshes/(?:\d+/)?SK_(\d{4,5})_(\d{7})`)
+var skelMeshRe = regexp.MustCompile(`^/Game/Marvel/Characters/(\d{4})/(\d{7})/Mesh(?:es|s)?/(?:\d+/)?SK_(\d{4,5})_(\d{7})`)
 
 // skeletonCandidates are the skeletons a mesh may use, by the game's naming: its skin's,
 // its hero's Default's, lobby or not, its body's (Cloak & Dagger have two).

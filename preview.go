@@ -16,6 +16,8 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/binary"
+	"encoding/gob"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"image"
@@ -29,6 +31,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -53,12 +56,13 @@ type previewSection struct {
 
 type previewMesh struct {
 	Name      string           `json:"name"`
-	Body      string           `json:"body"`           // the body it dresses (Cloak & Dagger have two)
-	Tint      string           `json:"tint,omitempty"` // base64 rgb per vertex: hair colour (128 = 1, multiplies twice that)
-	From      string           `json:"from,omitempty"` // the mod its model comes from ("" the game)
-	Positions string           `json:"positions"`      // base64 float32 x,y,z
-	UVs       string           `json:"uvs"`            // base64 float32 u,v (first channel)
-	Indices   string           `json:"indices"`        // base64 uint32
+	Body      string           `json:"body"`              // the body it dresses (Cloak & Dagger have two)
+	Tint      string           `json:"tint,omitempty"`    // base64 rgb per vertex: hair colour (128 = 1, multiplies twice that)
+	From      string           `json:"from,omitempty"`    // the mod its model comes from ("" the game)
+	Positions string           `json:"positions"`         // base64 float32 x,y,z
+	Normals   string           `json:"normals,omitempty"` // base64 int8 x,y,z (/127): the model's own, as the game shades it
+	UVs       string           `json:"uvs"`               // base64 float32 u,v (first channel)
+	Indices   string           `json:"indices"`           // base64 uint32
 	Sections  []previewSection `json:"sections"`
 	Skin      *previewSkin     `json:"skin,omitempty"` // its bones and skin weights, for animation
 }
@@ -68,6 +72,7 @@ type PreviewModel struct {
 	Lobby    bool          `json:"lobby"`
 	WithMods bool          `json:"withMods"` // read with the mods that are on (else the game's own files)
 	Mods     string        `json:"mods"`     // which: "all", "swaps" (only the app's swaps) or "none"
+	Modded   bool          `json:"modded"`   // a mod or swap changes a file it was read from
 	Meshes   []previewMesh `json:"meshes"`
 	Notes    []string      `json:"notes"`
 }
@@ -77,6 +82,7 @@ type meshGeometry struct {
 	pos      []float32
 	uv       []float32
 	uv1      []float32 // the second texture channel (nil without one)
+	nrm      []int8    // the vertex normals (x,y,z /127; nil when they weren't found)
 	idx      []uint32
 	sections []meshSection
 	posAt    int // where the positions are in the export
@@ -139,6 +145,7 @@ func parseMeshGeometry(d []byte) (*meshGeometry, error) {
 				}
 				g.uv = meshUVs(d, q+16+12*n, n, 0)
 				g.uv1 = meshUVs(d, q+16+12*n, n, 1)
+				g.nrm = meshNormals(d, q+16+12*n, n)
 				g.sections = meshSections(d, s, cnt)
 				return g, nil
 			}
@@ -191,6 +198,72 @@ func meshUVs(d []byte, at, n, ch int) []float32 {
 		}
 	}
 	return uv
+}
+
+// meshNormals reads the vertex normals from the tangents after the positions (at): each
+// vertex keeps its tangent and then its normal, packed in 4 bytes or, at high precision, in
+// four 16-bit values. Whether those are signed or offset is told by which way they come out
+// as unit vectors. The viewer shades with these, like the game, rather than working normals
+// out from the triangles (which breaks at every seam where the model's vertices are split).
+func meshNormals(d []byte, at, n int) []int8 {
+	le := binary.LittleEndian
+	if at+26 > len(d) || int(le.Uint32(d[at+6:])) != n {
+		return nil
+	}
+	p := at + 18
+	tes, tc := int(le.Uint32(d[p:])), int(le.Uint32(d[p+4:]))
+	if tc != n || (tes != 8 && tes != 16) || p+8+tes*n > len(d) {
+		return nil
+	}
+	p += 8
+	comp := func(k, c int, signed bool) float32 {
+		if tes == 8 {
+			b := d[p+8*k+4+c]
+			if signed {
+				return float32(int8(b)) / 127
+			}
+			return float32(b)/127.5 - 1
+		}
+		v := le.Uint16(d[p+16*k+8+2*c:])
+		if signed {
+			return float32(int16(v)) / 32767
+		}
+		return float32(v)/32767.5 - 1
+	}
+	bestErr, best := float32(1e9), false
+	for _, signed := range []bool{true, false} {
+		var e float32
+		step := max(1, n/2000)
+		cnt := 0
+		for k := 0; k < n; k += step {
+			x, y, z := comp(k, 0, signed), comp(k, 1, signed), comp(k, 2, signed)
+			l := float32(math.Sqrt(float64(x*x + y*y + z*z)))
+			e += float32(math.Abs(float64(l - 1)))
+			cnt++
+		}
+		if e /= float32(max(cnt, 1)); e < bestErr {
+			bestErr, best = e, signed
+		}
+	}
+	if bestErr > 0.1 {
+		return nil // not unit vectors either way: not normals
+	}
+	out := make([]int8, 3*n)
+	for k := 0; k < n; k++ {
+		for c := 0; c < 3; c++ {
+			v := comp(k, c, best) * 127
+			out[3*k+c] = int8(max(-127, min(127, int(math.Round(float64(v))))))
+		}
+	}
+	return out
+}
+
+func b64i8(v []int8) string {
+	b := make([]byte, len(v))
+	for i, x := range v {
+		b[i] = byte(x)
+	}
+	return base64.StdEncoding.EncodeToString(b)
 }
 
 // meshSections finds the sections before the index buffer (at): first index and triangle
@@ -310,6 +383,55 @@ func meshMaterials(d []byte, names int, atLeast int) []int {
 			if q, ok = flagName(q + 24); !ok {
 				break
 			}
+			if v < 0 {
+				imports++
+			}
+			out = append(out, int(-v-1))
+		}
+		if ok && imports*2 >= m {
+			return out
+		}
+	}
+	return stockMeshMaterials(d, names, atLeast)
+}
+
+// stockMeshMaterials reads the materials array as stock Unreal 5.3 writes it (models cooked
+// for mods with the engine, such as the bunny suit): per material its import, its slot name,
+// a flag saying whether the imported slot name follows (and then that name), and the UV
+// channel data (two flags, four floats); nothing after it.
+func stockMeshMaterials(d []byte, names int, atLeast int) []int {
+	le := binary.LittleEndian
+	for p := 0; p+4 <= len(d); p++ {
+		m := int(le.Uint32(d[p:]))
+		if m < max(1, atLeast) || m > 64 {
+			continue
+		}
+		q, ok, imports := p+4, true, 0
+		var out []int
+		for k := 0; k < m && ok; k++ {
+			if q+16 > len(d) {
+				ok = false
+				break
+			}
+			v := int32(le.Uint32(d[q:]))
+			nm, num, flag := int(le.Uint32(d[q+4:])), le.Uint32(d[q+8:]), le.Uint32(d[q+12:])
+			if v > 0 || v <= -100000 || nm >= names || num > 4096 || flag > 1 {
+				ok = false
+				break
+			}
+			q += 16
+			if flag == 1 {
+				if q+8 > len(d) || int(le.Uint32(d[q:])) >= names {
+					ok = false
+					break
+				}
+				q += 8
+			}
+			if q+24 > len(d) || le.Uint32(d[q:]) > 1 || le.Uint32(d[q+4:]) > 1 {
+				ok = false
+				break
+			}
+			q += 24
 			if v < 0 {
 				imports++
 			}
@@ -490,10 +612,37 @@ func BuildPreview(paks string, r Retoc, skin string, lobby bool, withMods string
 	if len(skin) != 7 {
 		return nil, errors.New("pick a skin")
 	}
-	hero := skin[:4]
-	work := filepath.Join(workDir(paks), "preview-"+skin)
+	sess, err := newPreviewSession(paks, r, skin, withMods, log)
+	if err != nil {
+		return nil, err
+	}
+	defer sess.close()
+	return buildPreview(sess, skin, lobby)
+}
+
+// previewSession holds what reading one skin's models takes (the mods that are on, linked
+// beside the game's files), and every package read so far. A lobby model and an in-game
+// model share most of their materials and textures, so the second is read in the same
+// session: retoc goes through all the game's files each time it's run (most of the wait),
+// and here it's only run for packages the session hasn't read yet.
+type previewSession struct {
+	paks, withMods  string
+	r               Retoc
+	log             Logger
+	work, stack     string
+	cleanup         func()
+	mods, modNames  []string
+	files           map[string]string // every package read so far: package (lower case) -> .uasset
+	dirOf           map[string]string // where each filter's packages were read to
+	n, calls        int
+	setup, retocDur time.Duration
+}
+
+func newPreviewSession(paks string, r Retoc, skin, withMods string, log Logger) (*previewSession, error) {
+	t0 := time.Now()
+	work := filepath.Join(workDir(paks), "preview-"+skin+"-"+withMods) // the modded and the game's own model are read side by side
 	_ = os.RemoveAll(work)
-	defer os.RemoveAll(work)
+	s := &previewSession{paks: paks, withMods: withMods, r: r, log: log, work: work, files: map[string]string{}, dirOf: map[string]string{}}
 	var mods, modNames []string
 	seen := map[string]bool{}
 	var all []*Mod
@@ -518,9 +667,68 @@ func BuildPreview(paks string, r Retoc, skin string, lobby bool, withMods string
 	}
 	stack, cleanup, err := stackDir(paks, work, "stack", mods, log)
 	if err != nil {
+		_ = os.RemoveAll(work)
 		return nil, err
 	}
-	defer cleanup()
+	s.stack, s.mods, s.modNames = stack, mods, modNames
+	s.cleanup = func() { cleanup(); _ = os.RemoveAll(work) }
+	s.setup = time.Since(t0)
+	return s, nil
+}
+
+func (s *previewSession) close() {
+	if s.cleanup != nil {
+		s.cleanup()
+		s.cleanup = nil
+	}
+}
+
+// legacy reads out what the filters match that this session hasn't read yet, and gives every
+// package read so far (more than was asked for: callers look up what they need by name).
+func (s *previewSession) legacy(filters ...string) (map[string]string, error) {
+	var miss []string
+	for _, f := range filters {
+		if _, ok := s.dirOf[f]; !ok {
+			miss = append(miss, f)
+		}
+	}
+	if len(miss) > 0 {
+		s.n++
+		dir := filepath.Join(s.work, fmt.Sprintf("read%d", s.n))
+		t := time.Now()
+		err := s.r.ToLegacy(s.stack, dir, miss...)
+		s.calls++
+		s.retocDur += time.Since(t)
+		if err != nil {
+			return nil, err
+		}
+		for _, f := range miss {
+			s.dirOf[f] = dir
+		}
+		for k, v := range legacyFiles(dir) {
+			if _, ok := s.files[k]; !ok {
+				s.files[k] = v
+			}
+		}
+	}
+	out := make(map[string]string, len(s.files))
+	for k, v := range s.files {
+		out[k] = v
+	}
+	return out, nil
+}
+
+func buildPreview(sess *previewSession, skin string, lobby bool) (*PreviewModel, error) {
+	if len(skin) != 7 {
+		return nil, errors.New("pick a skin")
+	}
+	hero := skin[:4]
+	paks, mods, modNames, withMods, log := sess.paks, sess.mods, sess.modNames, sess.withMods, sess.log
+	t0, calls0, dur0 := time.Now(), sess.calls, sess.retocDur
+	defer func() {
+		log("preview %s (%s, mods %s): %v, of which retoc %v in %d run(s)", skin, map[bool]string{true: "lobby", false: "in-game"}[lobby], withMods,
+			time.Since(t0).Round(time.Millisecond), (sess.retocDur - dur0).Round(time.Millisecond), sess.calls-calls0)
+	}()
 	out := &PreviewModel{Skin: skin, Lobby: lobby, WithMods: withMods != "none", Mods: withMods}
 	// texture keys name the files they were read with: the same material can look different
 	// with mods, with only the swaps, and without
@@ -531,11 +739,12 @@ func BuildPreview(paks string, r Retoc, skin string, lobby bool, withMods string
 	vk := func(k string) string { return variant + "#" + k }
 	// the skin's models (in Meshes, or Mesh for some skins), and its blueprint, which names
 	// the skin whose models a recolor uses
-	meshDir := filepath.Join(work, "meshes")
 	// (and models kept in other folders, named for the skin: Penni's own, beside her mech's)
-	if err := r.ToLegacy(stack, meshDir, "/Characters/"+hero+"/"+skin+"/Mesh", "/"+skin+"_ChildBP.", "_"+skin+"_Lobby.", "_"+skin+"."); err != nil {
+	files, err := sess.legacy("/Characters/"+hero+"/"+skin+"/Mesh", "/"+skin+"_ChildBP.", "_"+skin+"_Lobby.", "_"+skin+".")
+	if err != nil {
 		return nil, fmt.Errorf("couldn't read the skin's files: %v", err)
 	}
+	meshDir := sess.dirOf["/"+skin+"_ChildBP."]
 	pick := func(files map[string]string, id string, lobby bool) []string {
 		var out []string
 		for _, p := range files {
@@ -549,25 +758,43 @@ func BuildPreview(paks string, r Retoc, skin string, lobby bool, withMods string
 		}
 		return out
 	}
-	files := legacyFiles(meshDir)
 	from := skin // the skin whose models are shown
 	meshes := pick(files, skin, lobby)
+	if lobby && len(meshes) > 0 && len(mods) > 0 {
+		// a mod that changes only the in-game model (its lobby model stays the game's): show
+		// that, since the lobby one wouldn't show the mod at all
+		owner := packageOwners(mods, modNames)
+		modded := func(fs []string) bool {
+			for pkg, f := range files {
+				for _, x := range fs {
+					if x == f && owner[packageID(pkg)] != "" {
+						return true
+					}
+				}
+			}
+			return false
+		}
+		if ingame := pick(files, skin, false); len(ingame) > 0 && modded(ingame) && !modded(meshes) {
+			meshes, lobby, out.Lobby = ingame, false, false
+			out.Notes = append(out.Notes, "a mod changes only this skin's in-game model, so that is shown (its lobby model is the game's)")
+		}
+	}
 	if len(meshes) == 0 && len(pick(files, skin, !lobby)) == 0 {
 		// a recolor: another skin's models with its own materials
 		base := recolorBase(filepath.Join(meshDir, "Marvel", "Content", "Marvel", "Characters", hero, skin), hero, skin)
 		if base == "" {
 			return nil, errors.New("this skin has no model of its own, and which skin's it uses wasn't found")
 		}
-		baseDir := filepath.Join(work, "base")
-		if err := r.ToLegacy(stack, baseDir, "/Characters/"+hero+"/"+base+"/Mesh", "_"+base+"_Lobby.", "_"+base+"."); err != nil {
+		bf, err := sess.legacy("/Characters/"+hero+"/"+base+"/Mesh", "_"+base+"_Lobby.", "_"+base+".")
+		if err != nil {
 			return nil, fmt.Errorf("couldn't read the files of the skin it recolors: %v", err)
 		}
-		files, from = legacyFiles(baseDir), base
+		files, from = bf, base
 		meshes = pick(files, base, lobby)
 		out.Notes = append(out.Notes, fmt.Sprintf("a recolor of %s: its model with this skin's materials", base))
 	}
 	if len(meshes) == 0 && lobby {
-		return BuildPreview(paks, r, skin, false, withMods, log)
+		return buildPreview(sess, skin, false)
 	}
 	if len(meshes) == 0 {
 		return nil, errors.New("this skin's model wasn't found")
@@ -662,9 +889,15 @@ func BuildPreview(paks string, r Retoc, skin string, lobby bool, withMods string
 			}
 		}
 		sort.Strings(filters)
-		matDir := filepath.Join(work, "materials")
-		if err := r.ToLegacy(stack, matDir, filters...); err == nil {
-			mf := legacyFiles(matDir)
+		if mf, err := sess.legacy(filters...); err == nil {
+			var matList []string
+			for m := range matSet {
+				matList = append(matList, m)
+				if rc := recolorOf(m); rc != "" && rc != m {
+					matList = append(matList, rc)
+				}
+			}
+			chains := materialChains(sess.legacy, mf, matList)
 			texSet := map[string]bool{}
 			// what each material does to its colour texture: recolor it (dye.go), put an
 			// iris on an eye's white, cut strands and lashes out with a mask
@@ -729,10 +962,26 @@ func BuildPreview(paks string, r Retoc, skin string, lobby bool, withMods string
 						translucent = translucent || translucentRe.MatchString(b)
 					}
 				}
+				// a material saved by the stock engine: its shader, and the textures it leaves alone,
+				// are along the materials it derives from
+				ci := chains[strings.ToLower(m)]
+				colorMap := false // hair coloured by a map on its second texture channel
+				if ci != nil {
+					for _, ms := range ci.masters {
+						b := path.Base(ms)
+						glass = glass || glassRe.MatchString(b)
+						colorMap = colorMap || hairShaderRe.MatchString(b)
+						translucent = translucent || translucentRe.MatchString(b)
+					}
+					colorMap = colorMap || ci.tex["ShadowColor(UV1)"] != ""
+				}
 				if glass {
 					continue // eye shine, glass, fake shadows: effects, not drawn
 				}
 				t := pickDiffuse(m, texs)
+				if t == "" && ci != nil {
+					t = ci.tex["BaseColor"]
+				}
 				if t == "" {
 					continue
 				}
@@ -774,7 +1023,7 @@ func BuildPreview(paks string, r Retoc, skin string, lobby bool, withMods string
 						j.refl = [3]float32{0.6, 0.6, 0.6}
 					}
 				}
-				if j.hair {
+				if j.hair && (ci == nil || colorMap) {
 					hairMats[m] = [3]float32{1, 1, 1}
 					// hair keeps grey strands; its colour is a map on the second texture channel
 					// (the material's ShadowColor(UV1)), times its BaseTint
@@ -785,6 +1034,13 @@ func BuildPreview(paks string, r Retoc, skin string, lobby bool, withMods string
 							j.hairColor, _ = a.ImportPath(-v - 1)
 						}
 						if bt, ok := materialParams(ex, names)["BaseTint"]; ok && bt[0]+bt[1]+bt[2] > 0.05 {
+							j.tint = [3]float32{bt[0], bt[1], bt[2]}
+							hairMats[m] = j.tint
+						}
+					}
+					if j.hairColor == "" && ci != nil {
+						j.hairColor = ci.tex["ShadowColor(UV1)"]
+						if bt, ok := ci.params["BaseTint"]; ok && bt[0]+bt[1]+bt[2] > 0.05 && j.tint == [3]float32{1, 1, 1} {
 							j.tint = [3]float32{bt[0], bt[1], bt[2]}
 							hairMats[m] = j.tint
 						}
@@ -802,6 +1058,13 @@ func BuildPreview(paks string, r Retoc, skin string, lobby bool, withMods string
 					op := float32(0.6)
 					if ei := skeletonExport(a, path.Base(m)); ei >= 0 {
 						ps := materialParams(a.exportBytes(ei), names)
+						if ci != nil {
+							for k, v := range ci.params {
+								if _, ok := ps[k]; !ok {
+									ps[k] = v
+								}
+							}
+						}
 						for _, k := range []string{"OpacityMultiplier", "Opacity"} {
 							if v, ok := ps[k]; ok && v[0] > 0.05 && v[0] <= 1 {
 								op = v[0]
@@ -816,6 +1079,9 @@ func BuildPreview(paks string, r Retoc, skin string, lobby bool, withMods string
 						if x != t && opMaskRe.MatchString(path.Base(x)) {
 							j.opMask = x
 						}
+					}
+					if j.opMask == "" && ci != nil && ci.tex["OpacityMask"] != t {
+						j.opMask = ci.tex["OpacityMask"]
 					}
 				}
 				if j.dyeMask != "" {
@@ -846,9 +1112,7 @@ func BuildPreview(paks string, r Retoc, skin string, lobby bool, withMods string
 					}
 				}
 				sort.Strings(tf)
-				texDir := filepath.Join(work, "textures")
-				if err := r.ToLegacy(stack, texDir, tf...); err == nil {
-					tfiles := legacyFiles(texDir)
+				if tfiles, err := sess.legacy(tf...); err == nil {
 					need := map[string]bool{} // textures the jobs use: kept as images
 					for _, j := range jobs {
 						for _, x := range []string{j.diffuse, j.dyeMask, j.sclera, j.opMask, j.hairColor, j.spec, j.cubeMask, j.emissive} {
@@ -874,7 +1138,7 @@ func BuildPreview(paks string, r Retoc, skin string, lobby bool, withMods string
 							imgs[t] = nearestTo(img, 1024)
 							continue
 						}
-						small := shrinkTo(img, 1024)
+						small := shrinkTo(img, previewTexSize)
 						if need[t] {
 							imgs[t] = small
 						}
@@ -977,6 +1241,9 @@ func BuildPreview(paks string, r Retoc, skin string, lobby bool, withMods string
 	}
 	for _, p := range parts {
 		pm := previewMesh{Name: p.name, Positions: b64f(p.g.pos), UVs: b64f(p.g.uv), Indices: b64u(p.g.idx), From: owner[packageID(p.pkg)], Skin: p.skin}
+		if len(p.g.nrm) == len(p.g.pos) {
+			pm.Normals = b64i8(p.g.nrm)
+		}
 		// hair colour per vertex, from its colour map on the second texture channel; hair
 		// layers without a map of their own (see-through strands) take the hair's
 		var tint []byte
@@ -1076,6 +1343,14 @@ func BuildPreview(paks string, r Retoc, skin string, lobby bool, withMods string
 		}
 		out.Meshes = append(out.Meshes, pm)
 	}
+	// whether a mod or swap changes any file the model was read from (the viewer then offers
+	// its before / after split)
+	for pkg := range files {
+		if owner[packageID(pkg)] != "" {
+			out.Modded = true
+			break
+		}
+	}
 	return out, nil
 }
 
@@ -1113,6 +1388,9 @@ func formatHasAlpha(pf string) bool {
 	return false
 }
 
+// previewTexSize caps the colour textures the 3D view keeps (the AI skin exporter raises it).
+var previewTexSize = 1024
+
 func shrinkTo(img image.Image, n int) image.Image {
 	b := img.Bounds()
 	if b.Dx() <= n && b.Dy() <= n {
@@ -1141,10 +1419,144 @@ func b64u(v []uint32) string {
 // (the last few kept).
 var previews = struct {
 	sync.Mutex
-	busy  sync.Mutex
+	busy  map[string]*sync.Mutex   // per kind ("all", "swaps", "none"): one read at a time each, so the game's own model and the modded one are read side by side
+	gen   map[string]*atomic.Int64 // per kind, counts requests: the other model isn't read in the background once a newer one came
 	m     map[string]*PreviewModel
 	order []string
-}{m: map[string]*PreviewModel{}}
+}{m: map[string]*PreviewModel{}, busy: map[string]*sync.Mutex{}, gen: map[string]*atomic.Int64{}}
+
+// previewLocks are the read lock and request counter of one kind of preview.
+func previewLocks(withMods string) (*sync.Mutex, *atomic.Int64) {
+	previews.Lock()
+	defer previews.Unlock()
+	if previews.busy[withMods] == nil {
+		previews.busy[withMods], previews.gen[withMods] = &sync.Mutex{}, &atomic.Int64{}
+	}
+	return previews.busy[withMods], previews.gen[withMods]
+}
+
+// Finished models are also kept on disk (each with its textures), so a skin opened before
+// shows at once, after a restart too: until the game updates, or (with mods) the mods
+// that are on change. The oldest go beyond previewDiskMax.
+const previewDiskMax = 2 << 30
+
+func previewDiskDir() string { return filepath.Join(dataDir, "previews") }
+
+func previewDiskFile(key string) string {
+	return filepath.Join(previewDiskDir(), fmt.Sprintf("%016x.bin", cityHash64([]byte(key))))
+}
+
+type diskPreview struct {
+	Key   string
+	Model []byte // the model as the viewer gets it (JSON)
+	Tex   map[string][]byte
+}
+
+func savePreviewDisk(key string, m *PreviewModel) {
+	if dataDir == "" {
+		return
+	}
+	j, err := json.Marshal(m)
+	if err != nil {
+		return
+	}
+	d := diskPreview{Key: key, Model: j, Tex: map[string][]byte{}}
+	for _, me := range m.Meshes {
+		for _, s := range me.Sections {
+			for _, k := range []string{s.Tex, s.Shine, s.Glow} {
+				if k == "" {
+					continue
+				}
+				b, ok := previewTexture(k)
+				if !ok {
+					return // not all there: not kept
+				}
+				d.Tex[k] = b
+			}
+		}
+	}
+	if os.MkdirAll(previewDiskDir(), 0o755) != nil {
+		return
+	}
+	f := previewDiskFile(key)
+	tmp := f + ".tmp"
+	out, err := os.Create(tmp)
+	if err != nil {
+		return
+	}
+	err = gob.NewEncoder(out).Encode(&d)
+	if cerr := out.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil || os.Rename(tmp, f) != nil {
+		_ = os.Remove(tmp)
+		return
+	}
+	trimPreviewDisk()
+}
+
+func loadPreviewDisk(key string) *PreviewModel {
+	if dataDir == "" {
+		return nil
+	}
+	f, err := os.Open(previewDiskFile(key))
+	if err != nil {
+		return nil
+	}
+	var d diskPreview
+	err = gob.NewDecoder(f).Decode(&d)
+	f.Close()
+	if err != nil || d.Key != key {
+		return nil
+	}
+	m := &PreviewModel{}
+	if json.Unmarshal(d.Model, m) != nil {
+		return nil
+	}
+	for k, b := range d.Tex {
+		cacheTexture(k, b)
+	}
+	now := time.Now()
+	_ = os.Chtimes(previewDiskFile(key), now, now) // used: kept longest
+	return m
+}
+
+// trimPreviewDisk removes the least recently used models beyond previewDiskMax, and
+// leftovers of interrupted writes.
+func trimPreviewDisk() {
+	ents, err := os.ReadDir(previewDiskDir())
+	if err != nil {
+		return
+	}
+	type kept struct {
+		p    string
+		size int64
+		t    time.Time
+	}
+	var list []kept
+	for _, e := range ents {
+		info, err := e.Info()
+		if err != nil || e.IsDir() {
+			continue
+		}
+		p := filepath.Join(previewDiskDir(), e.Name())
+		if strings.HasSuffix(e.Name(), ".tmp") {
+			if time.Since(info.ModTime()) > time.Hour {
+				_ = os.Remove(p)
+			}
+			continue
+		}
+		list = append(list, kept{p, info.Size(), info.ModTime()})
+	}
+	sort.Slice(list, func(i, j int) bool { return list[i].t.After(list[j].t) })
+	var total int64
+	for _, k := range list {
+		total += k.size
+		if total > previewDiskMax {
+			_ = os.Remove(k.p)
+		}
+	}
+}
 
 // previewTexturesKept: every texture a model names is still in the cache (else it's read
 // again, rather than shown with parts missing).
@@ -1164,28 +1576,135 @@ func previewTexturesKept(m *PreviewModel) bool {
 }
 
 func previewFor(paks, skin string, lobby bool, withMods string) (*PreviewModel, error) {
-	key := fmt.Sprintf("%s|%v|%s|%s|%s", skin, lobby, withMods, gameFingerprint(paks), modsStamp(paks))
-	previews.Lock()
-	if m, ok := previews.m[key]; ok && previewTexturesKept(m) {
+	stamp := modsStamp(paks)
+	if withMods == "none" {
+		stamp = "-" // the game's own model: the same whatever mods are on
+	}
+	keyFor := func(lobby bool) string {
+		return fmt.Sprintf("%s|%v|%s|%s|%s", skin, lobby, withMods, gameFingerprint(paks), stamp)
+	}
+	key := keyFor(lobby)
+	busy, counter := previewLocks(withMods)
+	gen := counter.Add(1)
+	keep := func(k string, m *PreviewModel) {
+		previews.Lock()
+		defer previews.Unlock()
+		if _, ok := previews.m[k]; !ok {
+			previews.order = append(previews.order, k)
+		}
+		previews.m[k] = m
+		for len(previews.order) > 10 {
+			delete(previews.m, previews.order[0])
+			previews.order = previews.order[1:]
+		}
+	}
+	cached := func(k string) *PreviewModel {
+		previews.Lock()
+		m, ok := previews.m[k]
 		previews.Unlock()
+		if ok && previewTexturesKept(m) {
+			return m
+		}
+		if m := loadPreviewDisk(k); m != nil && previewTexturesKept(m) {
+			keep(k, m)
+			return m
+		}
+		return nil
+	}
+	store := func(k string, m *PreviewModel) {
+		keep(k, m)
+		go savePreviewDisk(k, m)
+	}
+	if m := cached(key); m != nil {
 		return m, nil
 	}
-	previews.Unlock()
-	previews.busy.Lock() // one at a time: each reads through the game's files
-	defer previews.busy.Unlock()
-	m, err := BuildPreview(paks, retoc(), skin, lobby, withMods, func(string, ...any) {})
+	busy.Lock()                     // one at a time of each kind: each reads through the game's files
+	if m := cached(key); m != nil { // read while this waited (the other model, read alongside)
+		busy.Unlock()
+		return m, nil
+	}
+	log := func(f string, a ...any) { logf("  "+f, a...) }
+	sess, err := newPreviewSession(paks, retoc(), skin, withMods, log)
 	if err != nil {
+		busy.Unlock()
 		return nil, err
 	}
-	previews.Lock()
-	previews.m[key] = m
-	previews.order = append(previews.order, key)
-	for len(previews.order) > 4 {
-		delete(previews.m, previews.order[0])
-		previews.order = previews.order[1:]
+	m, err := buildPreview(sess, skin, lobby)
+	if err != nil {
+		sess.close()
+		busy.Unlock()
+		return nil, err
 	}
-	previews.Unlock()
+	store(key, m)
+	// the other model (lobby or in-game) next, in the background with what's already read: most
+	// of it is, so switching to it is quick
+	other := keyFor(!lobby)
+	go func() {
+		defer busy.Unlock()
+		defer sess.close()
+		defer func() {
+			if e := recover(); e != nil {
+				logPanic("preview of the other model", e)
+			}
+		}()
+		if m.Lobby != lobby || cached(other) != nil || counter.Load() != gen {
+			return // this skin has only the one model, it's read already, or something else was asked for since
+		}
+		if m2, err := buildPreview(sess, skin, !lobby); err == nil && m2.Lobby == !lobby {
+			store(other, m2)
+		}
+		log("preview %s: session read in %v setup + retoc %v in %d run(s)", skin, sess.setup.Round(time.Millisecond), sess.retocDur.Round(time.Millisecond), sess.calls)
+	}()
 	return m, nil
+}
+
+// warmPreview reads a skin's lobby model in the background when it's picked in the list, so
+// the 3D view opens with it ready (and, when mods change it, the game's own model for the
+// before / after split). Only the latest pick waits its turn; nothing is read while the
+// game runs or the app is building.
+var previewWarm struct {
+	sync.Mutex
+	next, paks string
+	running    bool
+}
+
+func warmPreview(paks, skin string) {
+	previewWarm.Lock()
+	previewWarm.next, previewWarm.paks = skin, paks
+	if previewWarm.running {
+		previewWarm.Unlock()
+		return
+	}
+	previewWarm.running = true
+	previewWarm.Unlock()
+	go func() {
+		defer func() {
+			if e := recover(); e != nil {
+				logPanic("reading a model ahead", e)
+			}
+			previewWarm.Lock()
+			previewWarm.running = false
+			previewWarm.Unlock()
+		}()
+		for {
+			previewWarm.Lock()
+			skin, paks := previewWarm.next, previewWarm.paks
+			previewWarm.next = ""
+			previewWarm.Unlock()
+			if skin == "" {
+				return
+			}
+			job.Lock()
+			building := job.running
+			job.Unlock()
+			if building || gameRunning() {
+				continue
+			}
+			if m, err := previewFor(paks, skin, true, "all"); err == nil && m.Modded {
+				_, _ = previewFor(paks, skin, true, "none")
+			}
+		}
+	}()
 }
 
 // modsStamp changes when the mods that are on change.

@@ -22,15 +22,41 @@ type nameEntry struct {
 	ascii bool
 }
 
-func parseNameMap(d []byte) ([]nameEntry, error) {
-	if len(d) < 40 {
-		return nil, errors.New("file too small")
+// summaryNameAt is where a legacy package's summary keeps its package name (an FString):
+// after the version fields, which in a versioned package (cooked with every property under
+// its name, as many mods are) are followed by its custom versions.
+func summaryNameAt(d []byte) (int, error) {
+	le := binary.LittleEndian
+	if len(d) < 40 || le.Uint32(d) != legacyTag {
+		return 0, errors.New("not an Unreal asset")
 	}
-	L := int(int32(binary.LittleEndian.Uint32(d[32:])))
-	if L <= 0 || 36+L+12 > len(d) {
+	legacy := int32(le.Uint32(d[4:]))
+	p := 8
+	if legacy != -4 {
+		p += 4 // UE3 version
+	}
+	p += 4 // UE4 version
+	if legacy <= -8 {
+		p += 4 // UE5 version
+	}
+	p += 4 // licensee version
+	cv := int(int32(le.Uint32(d[p:])))
+	if cv < 0 || cv > 4096 || p+4+20*cv+8 > len(d) {
+		return 0, errors.New("unexpected header (custom versions)")
+	}
+	return p + 4 + 20*cv + 4, nil // past the custom versions and the total header size
+}
+
+func parseNameMap(d []byte) ([]nameEntry, error) {
+	at, err := summaryNameAt(d)
+	if err != nil {
+		return nil, err
+	}
+	L := int(int32(binary.LittleEndian.Uint32(d[at:])))
+	if L <= 0 || at+4+L+12 > len(d) {
 		return nil, errors.New("unexpected header (package name)")
 	}
-	p := 36 + L + 4
+	p := at + 4 + L + 4
 	cnt := int(int32(binary.LittleEndian.Uint32(d[p:])))
 	off := int(int32(binary.LittleEndian.Uint32(d[p+4:])))
 	if cnt <= 0 || cnt > 500000 || off <= 0 || off >= len(d) {
@@ -132,11 +158,15 @@ func renamePackage(uasset, uexp []byte, rel, hero, src, dst string) (renameResul
 	if len(src) != len(dst) {
 		return renameResult{}, errors.New("skin IDs must be the same length")
 	}
-	L := int(int32(binary.LittleEndian.Uint32(d[32:])))
-	if L <= 0 || 36+L > len(d) {
+	at, err := summaryNameAt(d)
+	if err != nil {
+		return renameResult{}, err
+	}
+	L := int(int32(binary.LittleEndian.Uint32(d[at:])))
+	if L <= 0 || at+4+L > len(d) {
 		return renameResult{}, errors.New("unexpected header")
 	}
-	copy(d[36:36+L], bytes.ReplaceAll(d[36:36+L], []byte(src), []byte(dst)))
+	copy(d[at+4:at+4+L], bytes.ReplaceAll(d[at+4:at+4+L], []byte(src), []byte(dst)))
 
 	names, err := parseNameMap(d)
 	if err != nil {

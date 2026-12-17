@@ -382,6 +382,52 @@ func textureParams(d []byte, names []string) map[string]int {
 			out[nm] = int(v)
 		}
 	}
+	if len(out) == 0 {
+		return taggedTextureParams(d, names)
+	}
+	return out
+}
+
+// taggedTextureParams reads a material instance's texture parameters as stock Unreal saves
+// them, with every property tagged (materials cooked for mods with the engine, like the
+// bunny suit's): each entry's "Name" (a NameProperty: the parameter's name), then its
+// "ParameterValue" (an ObjectProperty: the texture's import). A property tag is its name and
+// type (two names), its size and array index, a flag for an optional GUID, then the value.
+func taggedTextureParams(d []byte, names []string) map[string]int {
+	le := binary.LittleEndian
+	idx := func(s string) int {
+		for i, n := range names {
+			if n == s {
+				return i
+			}
+		}
+		return -1
+	}
+	nName, nNameProp, nValue, nObjProp := idx("Name"), idx("NameProperty"), idx("ParameterValue"), idx("ObjectProperty")
+	out := map[string]int{}
+	if nName < 0 || nNameProp < 0 || nValue < 0 || nObjProp < 0 {
+		return out
+	}
+	tag := func(p, name, typ, size int) bool {
+		return p+25 <= len(d) && int(le.Uint32(d[p:])) == name && le.Uint32(d[p+4:]) == 0 &&
+			int(le.Uint32(d[p+8:])) == typ && le.Uint32(d[p+12:]) == 0 && int(le.Uint32(d[p+16:])) == size && d[p+24] == 0
+	}
+	current := ""
+	for p := 0; p+25 <= len(d); p++ {
+		switch {
+		case tag(p, nName, nNameProp, 8) && p+33 <= len(d):
+			if ni := int(le.Uint32(d[p+25:])); ni < len(names) {
+				current = names[ni]
+			}
+		case tag(p, nValue, nObjProp, 4) && p+29 <= len(d) && current != "":
+			if v := int32(le.Uint32(d[p+25:])); v < 0 && v > -100000 {
+				if _, ok := out[current]; !ok {
+					out[current] = int(v)
+				}
+			}
+			current = ""
+		}
+	}
 	return out
 }
 

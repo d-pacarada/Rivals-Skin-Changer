@@ -3,7 +3,9 @@ package main
 // The crash helper: when the game crashes, Unreal writes a report folder under
 // %LOCALAPPDATA%\Marvel\Saved\Crashes (UECC-Windows-…) whose CrashContext.runtime-xml
 // holds the error. Errors loading a file name its package (/Game/…); the mod or swap that
-// ships that package is the likely cause.
+// ships that package is the likely cause. When none does, the file is the game's own, and
+// the cause is usually a mod that changed something it builds on (such as the effect
+// another skin's effect is built on): those packages are read from the game and matched.
 
 import (
 	"html"
@@ -37,6 +39,7 @@ type CrashSuspect struct {
 	Enabled bool   `json:"enabled"`
 	SwapID  string `json:"swapId,omitempty"`
 	Since   bool   `json:"since,omitempty"` // rebuilt or updated after the crash: likely fixed
+	Via     string `json:"via,omitempty"`   // the file it changes that the crashing file builds on
 }
 
 func crashesDir() string {
@@ -137,7 +140,9 @@ func parseCrash(b []byte) *CrashInfo {
 }
 
 // crashSuspects lists the mods that ship a package the crash names, enabled ones first.
-func crashSuspects(ci *CrashInfo, mods []*Mod, swaps []Swap) []CrashSuspect {
+// When none does, deps (the packages each crash package builds on, crashBuildsOn) point
+// at the mods that ship one of those instead.
+func crashSuspects(ci *CrashInfo, mods []*Mod, swaps []Swap, deps map[string][]string) []CrashSuspect {
 	if ci == nil || len(ci.Packages) == 0 {
 		return nil
 	}
@@ -145,27 +150,122 @@ func crashSuspects(ci *CrashInfo, mods []*Mod, swaps []Swap) []CrashSuspect {
 	for _, p := range ci.Packages {
 		want[strings.ToLower(p)] = true
 	}
+	suspect := func(m *Mod, via string) CrashSuspect {
+		s := CrashSuspect{Key: m.Key, Name: m.Name, Enabled: m.Enabled, Via: via}
+		for _, sw := range swaps {
+			if sw.ModStem == m.Key {
+				s.SwapID = sw.ID
+				s.Since = sw.BuiltAt > ci.Time.Unix()
+			}
+		}
+		if s.SwapID == "" && m.utoc != "" {
+			if fi, err := os.Stat(m.utoc); err == nil && fi.ModTime().After(ci.Time) {
+				s.Since = true // a newer copy of the mod
+			}
+		}
+		return s
+	}
 	var out []CrashSuspect
 	for _, m := range mods {
 		for _, p := range m.pkgs {
 			if want[strings.ToLower(p)] {
-				s := CrashSuspect{Key: m.Key, Name: m.Name, Enabled: m.Enabled}
-				for _, sw := range swaps {
-					if sw.ModStem == m.Key {
-						s.SwapID = sw.ID
-						s.Since = sw.BuiltAt > ci.Time.Unix()
-					}
-				}
-				if s.SwapID == "" && m.utoc != "" {
-					if fi, err := os.Stat(m.utoc); err == nil && fi.ModTime().After(ci.Time) {
-						s.Since = true // a newer copy of the mod
-					}
-				}
-				out = append(out, s)
+				out = append(out, suspect(m, ""))
 				break
 			}
 		}
 	}
+	if len(out) == 0 {
+		base := map[string]bool{}
+		for _, p := range ci.Packages {
+			for _, d := range deps[strings.ToLower(p)] {
+				base[strings.ToLower(d)] = true
+			}
+		}
+		for _, m := range mods {
+			for _, p := range m.pkgs {
+				if base[strings.ToLower(p)] {
+					out = append(out, suspect(m, path.Base(p)))
+					break
+				}
+			}
+		}
+	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Enabled && !out[j].Enabled })
+	return out
+}
+
+// crashDeps holds the packages each package of the newest crash builds on (its imports, as
+// the game ships it), read once per crash in the background.
+var crashDeps struct {
+	sync.Mutex
+	id   string
+	busy bool
+	deps map[string][]string
+}
+
+// crashBuildsOn returns the packages the crash's packages import (lower-case package ->
+// imported packages), or nil while they are still being read.
+func crashBuildsOn(ci *CrashInfo, paks string, r Retoc) map[string][]string {
+	if ci == nil || paks == "" || len(ci.Packages) == 0 {
+		return nil
+	}
+	crashDeps.Lock()
+	defer crashDeps.Unlock()
+	if crashDeps.id == ci.ID {
+		return crashDeps.deps
+	}
+	if crashDeps.busy {
+		return nil
+	}
+	crashDeps.busy = true
+	id, pkgs := ci.ID, append([]string(nil), ci.Packages...)
+	go func() {
+		deps := readImports(paks, r, pkgs)
+		crashDeps.Lock()
+		crashDeps.id, crashDeps.deps, crashDeps.busy = id, deps, false
+		crashDeps.Unlock()
+	}()
+	return nil
+}
+
+// readImports reads packages from the game (not the mods) and lists what each imports,
+// leaving out engine code (/Script/…) and the package itself.
+func readImports(paks string, r Retoc, pkgs []string) map[string][]string {
+	out := map[string][]string{}
+	if len(pkgs) > 4 {
+		pkgs = pkgs[:4]
+	}
+	dir, err := os.MkdirTemp("", "rsc-crash-")
+	if err != nil {
+		return out
+	}
+	defer os.RemoveAll(dir)
+	var filters []string
+	for _, p := range pkgs {
+		filters = append(filters, nameFilter(p))
+	}
+	if r.ToLegacy(paks, dir, filters...) != nil {
+		return out
+	}
+	files := legacyFiles(dir)
+	for _, p := range pkgs {
+		f := files[strings.ToLower(p)]
+		if f == "" {
+			continue
+		}
+		a, err := loadLegacy(f)
+		if err != nil {
+			continue
+		}
+		seen := map[string]bool{}
+		for i := range a.Imports {
+			ip, _ := a.ImportPath(i)
+			if ip == "" || strings.HasPrefix(ip, "/Script/") || strings.EqualFold(ip, p) || seen[ip] {
+				continue
+			}
+			seen[ip] = true
+			out[strings.ToLower(p)] = append(out[strings.ToLower(p)], ip)
+		}
+	}
 	return out
 }
