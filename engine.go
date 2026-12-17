@@ -243,7 +243,7 @@ func isSetupAsset(uasset []byte) bool {
 }
 
 // meshDirs are the folders a skin keeps its models in: Meshes/ for most skins, Mesh/ for
-// some, and Meshs/ for a few (the game's own spelling, Luna Snow's Disco Pop for one).
+// some, and Meshs/ for a few (the game's own spelling).
 var meshDirs = []string{"Meshes/", "Mesh/", "Meshs/"}
 
 // inMeshDir says whether rel, a path inside a skin folder, is in one of its model folders.

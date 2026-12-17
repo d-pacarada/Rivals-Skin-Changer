@@ -15,7 +15,7 @@ type matChain struct {
 }
 
 // taggedPackage says whether a package was saved by the stock engine, every property with its
-// name and type (materials cooked for mods, like the bunny suit's), rather than the game's way.
+// name and type (materials cooked for mods with the stock engine), rather than the game's way.
 func taggedPackage(names []string) bool {
 	for _, n := range names {
 		switch n {
@@ -27,8 +27,8 @@ func taggedPackage(names []string) bool {
 }
 
 // materialChains reads, for the model's materials saved by the stock engine, the materials
-// they derive from. Such a material keeps only what it changes (the bunny suit's main hair
-// only its colour map); its colour texture, see-through mask and shader are the game
+// they derive from. Such a material keeps only what it changes (often only its colour
+// map); its colour texture, see-through mask and shader are the game
 // material's it derives from, or that one's parent's. mf holds the materials already read
 // out; the parents not among them are read with fetch (which gives every package read so
 // far), a step at a time (four at most).

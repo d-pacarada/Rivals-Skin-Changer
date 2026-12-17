@@ -396,7 +396,7 @@ func meshMaterials(d []byte, names int, atLeast int) []int {
 }
 
 // stockMeshMaterials reads the materials array as stock Unreal 5.3 writes it (models cooked
-// for mods with the engine, such as the bunny suit): per material its import, its slot name,
+// for mods with the stock engine): per material its import, its slot name,
 // a flag saying whether the imported slot name follows (and then that name), and the UV
 // channel data (two flags, four floats); nothing after it.
 func stockMeshMaterials(d []byte, names int, atLeast int) []int {

@@ -515,7 +515,7 @@ func (z *zenPkg) u32(at int) int { return int(binary.LittleEndian.Uint32(z.d[at:
 
 // zenNamesAt is where a zen package's name map starts: right after the summary, or after the
 // versioning info that follows it in a package cooked with versions (a mod cooked that way so
-// the game reads its properties by name, like the bunny suit). The versioning info is the zen
+// the game reads its properties by name). The versioning info is the zen
 // version, the package version (UE4, UE5), the licensee version and the custom versions (a
 // count, then a GUID and a version each). Every offset in the summary counts from the start,
 // so nothing else about the package moves.

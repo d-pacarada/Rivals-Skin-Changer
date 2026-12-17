@@ -389,8 +389,8 @@ func textureParams(d []byte, names []string) map[string]int {
 }
 
 // taggedTextureParams reads a material instance's texture parameters as stock Unreal saves
-// them, with every property tagged (materials cooked for mods with the engine, like the
-// bunny suit's): each entry's "Name" (a NameProperty: the parameter's name), then its
+// them, with every property tagged (materials cooked for mods with the stock engine): each
+// entry's "Name" (a NameProperty: the parameter's name), then its
 // "ParameterValue" (an ObjectProperty: the texture's import). A property tag is its name and
 // type (two names), its size and array index, a flag for an optional GUID, then the value.
 func taggedTextureParams(d []byte, names []string) map[string]int {

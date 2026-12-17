@@ -40,8 +40,8 @@ type mvpRow struct {
 	skins map[string]string
 }
 
-// An MVP's item ID is the skin it comes with plus three digits (Psylocke's 1048304309
-// comes with skin 1048304); every hero's Default MVP is <hero>001301, with a version
+// An MVP's item ID is the skin it comes with plus three digits (1048304309 comes with
+// skin 1048304); every hero's Default MVP is <hero>001301, with a version
 // for nearly every skin.
 func mvpDefault(hero string) string { return hero + "001301" }
 
